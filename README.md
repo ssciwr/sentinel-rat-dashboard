@@ -8,14 +8,19 @@ Work in progress...
 
 R Shiny application for browsing animal detection results from PostgreSQL (PostGIS).
 
-The data is rendered for all visitors. Visitors can create an account by clicking "Settings" --> "Register".
-They can also log in from the settings menu, if they already have an account.
+The data is rendered for all visitors. Created user accounts can log in from the settings menu
+with an account created manually by the CLI on the server. There is no other way to sign up (like in the application).
 
 When logged in, as a user you can update or edit cameras.
 
-So still todo is to decide whether we keep a public registration, or create accounts manually with a CLI for that on the server and then
-share log in details to trusted users, since right now all users can edit all cameras in the viewer system.
-Since editing the camera lat/lon affects the data pipeline, it's quite important to decide how that works.
+The database requires data from cameras dailyresults to function.
+
+### Create a user
+By running this in the CLI (From the R docker image)
+
+```bash
+Rscript src/dashboard/create_user.R Rat12
+```
 
 
 ## Scaffolded code
@@ -82,6 +87,13 @@ Methods implemented in the CRUD classes are summarized in the following table:
 ### Daily analysis
 
 `daily_analysis_result_crud.compute_daily_results(session, day)` aggregates the images captured on a day (midnight to midnight in `ANALYSIS_TZ`, default `Asia/Colombo`) into one row per camera, detection model and taxonomy. It runs every night from the scheduler in [sentinel-rat-pipeline](https://github.com/ssciwr/sentinel-rat-pipeline). Only new images are used (`analyzed_at` is `NULL`), and late images are merged into the existing rows.
+
+The dashboard uses that same timezone and reads predator/prey roles from `taxonomy.is_predator`.
+
+# Multiple detection models
+To support future interoperability should that be needed/should multiple versions of models be present in the database, the `DASHBOARD_DET_MODEL_ID` parameter can be set to control to the model ID to display.
+
+To prevent incorrect System State in the UI, only data from one single model is ever used.
 
 **Counting**
 
