@@ -8,7 +8,7 @@ correction_server <- function(input, output, session) {
   camera_images <- data.frame(
     image_id = "1", camera_name = "Test camera", date = as.Date("2026-09-01"),
     timestamp = as.POSIXct("2026-09-01 08:30:00", tz = "UTC"), detection_count = 1L,
-    image_path = normalizePath("../../www/camera-placeholder.png")
+    image_path = dashboard_test_image
   )
   detections <- data.frame(
     image_id = "1", detection_id = "1", x = 10, y = 20, width = 80, height = 60,
@@ -101,7 +101,9 @@ test_that("signing out or losing access prevents corrections in an open editor",
 test_that("signed-in reviewers save corrections under their account", {
   testServer(correction_server, {
     login_settings(session)
-    session$setInputs(open_annotation = 1, detection_annotation_changed = species_correction)
+    session$setInputs(open_annotation = 1)
+    expect_true(state$annotation_modal_open())
+    session$setInputs(detection_annotation_changed = species_correction)
     expect_match(state$last_correction(), "^Saved.*Mus musculus")
     expect_identical(editor_store$detections[["1"]]$reviewer, 1L)
     expect_identical(state$annotation_overrides()[["1"]], species_correction$annotations)

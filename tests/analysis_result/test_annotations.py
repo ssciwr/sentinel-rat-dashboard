@@ -9,9 +9,9 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from dashboard.db.analysis_result import DeletedImagesError, daily_analysis_result_crud
 from dashboard.db.annotation_data import load_annotation_data
 from dashboard.db.annotations import save_annotation
-from dashboard.db.analysis_result import DeletedImagesError, daily_analysis_result_crud
 from dashboard.db.data_model import ClassificationCorrection, DetectionCorrection
 
 from .helpers import BBOX, DAY, add_detection, add_image, at, compute, daily_results
@@ -33,13 +33,13 @@ def editor(get_session, setup):
     """
     image = add_image(get_session, setup, at(9))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.9)])
-    payload = dict(
-        app_user_id=setup.user1.id,
-        image_capture_id=image.id,
-        detection_id=str(detection.id),
-        bbox=CORNERS,
-        species="Mus musculus",
-    )
+    payload = {
+        "app_user_id": setup.user1.id,
+        "image_capture_id": image.id,
+        "detection_id": str(detection.id),
+        "bbox": CORNERS,
+        "species": "Mus musculus",
+    }
     return SimpleNamespace(
         session=get_session,
         setup=setup,
@@ -140,9 +140,11 @@ def test_detection_from_another_image_is_rejected(editor):
 def test_recompute_failure_rolls_back_species_and_box_together(editor):
     """AI-Generated. Preserve both tables if daily analysis cannot be updated."""
     recompute = daily_analysis_result_crud
-    with patch.object(recompute, "recompute_for_image", side_effect=ValueError):
-        with pytest.raises(ValueError):
-            editor.save(event_type="species_changed")
+    with (
+        patch.object(recompute, "recompute_for_image", side_effect=ValueError),
+        pytest.raises(ValueError),
+    ):
+        editor.save(event_type="species_changed")
     assert editor.count(DetectionCorrection) == 0
     assert editor.count(ClassificationCorrection) == 0
     assert editor.detection.bbox == BBOX

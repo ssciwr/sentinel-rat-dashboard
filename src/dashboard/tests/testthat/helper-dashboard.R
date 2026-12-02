@@ -12,11 +12,14 @@ dashboard_test_cameras <- data.frame(
   camera_id = 1:3, camera_name = c("CAM01", "CAM02", "CAM03"),
   lat = c(7.001, 7.002, 7.003), lon = c(81.001, 81.002, 81.003)
 )
+dashboard_test_image <- tempfile(fileext = ".svg")
+writeLines('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"/>', dashboard_test_image)
+
 dashboard_test_annotations <- list(
   images = data.frame(
     image_id = "1", camera_name = "CAM01", date = as.Date("2026-10-01"),
     timestamp = as.POSIXct("2026-10-01 08:30:00", tz = "UTC"),
-    image_path = file.path(dashboard_test_dir, "www", "camera-placeholder.png"), detection_count = 1L
+    image_path = dashboard_test_image, detection_count = 1L
   ),
   detections = data.frame(
     detection_id = "1", image_id = "1", label = "Rattus rattus", genus_detected = "Rattus",

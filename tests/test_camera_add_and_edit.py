@@ -10,14 +10,13 @@ histories = camera_location_history_crud.get_by_camera
 @pytest.mark.parametrize("description", [None, "Main entrance\nNorth-facing camera"])
 # Initial camera is created/spawned with history
 def test_save_camera_creates_history(get_session, description):
-    values = dict(name="S1Z1-T3", latitude=7.001, longitude=81.001)
+    values = {"name": "S1Z1-T3", "latitude": 7.001, "longitude": 81.001}
     camera = save(get_session, description=description, **values)
     rows = camera_crud.select_map_rows(get_session)
     assert (camera.name, camera.description) == ("S1Z1-T3", description)
     assert rows[0]["description"] == (description or "")
     assert (rows[0]["latitude"], rows[0]["longitude"]) == (7.001, 81.001)
     assert len(histories(get_session, camera.id)) == 1
-
 
 
 @pytest.mark.parametrize(
@@ -58,7 +57,12 @@ def test_duplicate_name_preserves_other_camera(get_session, created_multi_camera
 # when writing the add/edit camera settings boilerplate (partially with AI) had multiple string statuses rather than a boolean, so it allows this PR
 # to be opened now and keeps the codebase open for future statuses.
 def test_camera_settings_include_status(get_session, status):
-    values = dict(name="S1Z1-T3", latitude=7.001, longitude=81.001, status=status)
+    values = {
+        "name": "S1Z1-T3",
+        "latitude": 7.001,
+        "longitude": 81.001,
+        "status": status,
+    }
     camera = save(get_session, **values)
     row = camera_crud.select_map_rows(get_session)[0]
     assert camera.status == status
@@ -70,7 +74,7 @@ def test_camera_settings_include_status(get_session, status):
 # AI-Generated
 # Preserve status when another caller saves only camera coordinates.
 def test_omitted_status_preserves_existing_status(get_session, status):
-    values = dict(name="S1Z1-T3", latitude=7.001, longitude=81.001)
+    values = {"name": "S1Z1-T3", "latitude": 7.001, "longitude": 81.001}
     camera = save(get_session, status=status, **values)
     values["name"] = "Renamed"
     updated = save(get_session, camera_id=camera.id, **values)
@@ -78,9 +82,10 @@ def test_omitted_status_preserves_existing_status(get_session, status):
     assert updated.status == status
     assert len(histories(get_session, camera.id)) == 1
 
+
 def test_status_change_preserves_camera_history(get_session, created_camera):
     camera = created_camera()
-    values = dict(name=camera.name, latitude=7.001, longitude=81.001)
+    values = {"name": camera.name, "latitude": 7.001, "longitude": 81.001}
     updated = save(get_session, camera_id=camera.id, status="inactive", **values)
     assert updated.id == camera.id
     assert updated.status == "inactive"
