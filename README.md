@@ -8,6 +8,21 @@ Work in progress...
 
 R Shiny application for browsing animal detection results from PostgreSQL (PostGIS).
 
+The data is rendered for all visitors. Created user accounts can log in from the settings menu
+with an account created manually by the CLI on the server. There is no other way to sign up (like in the application).
+
+When logged in, as a user you can update or edit cameras.
+
+The database requires data from cameras dailyresults to function.
+
+### Create a user
+By running this in the CLI (From the R docker image)
+
+```bash
+Rscript src/dashboard/create_user.R Rat12
+```
+
+
 ## Scaffolded code
 
 * Initialize a PostgreSQL database with PostGIS extension
@@ -62,7 +77,7 @@ Methods implemented in the CRUD classes are summarized in the following table:
 | ObjectDetectionCRUD | ✓ | . | . | . | x | . |  |
 | TaxonomyCRUD | . | . | . | . | . | . |  |
 | SpeciesClassificationCRUD | ✓ | . | . | . | x | . |  |
-| AppUserCRUD | ✓ | . | . | . | ✓ | . |  |
+| AppUserCRUD | ✓ | . | . | . | ✓ | . | `get_login`, `set_password` |
 | DetectionCorrectionCRUD | ✓ | . | . | . | ✓ | ✓ |  |
 | ClassificationCorrectionCRUD | ✓ | . | . | . | ✓ | ✓ |  |
 | DailyAnalysisResultCRUD | . | . | . | . | . | . | `compute_daily_results`,<br> `pending_days`,<br> `recompute_for_image`,<br> `recompute_all`,<br> `commit_with_recompute` |
@@ -72,6 +87,13 @@ Methods implemented in the CRUD classes are summarized in the following table:
 ### Daily analysis
 
 `daily_analysis_result_crud.compute_daily_results(session, day)` aggregates the images captured on a day (midnight to midnight in `ANALYSIS_TZ`, default `Asia/Colombo`) into one row per camera, detection model and taxonomy. It runs every night from the scheduler in [sentinel-rat-pipeline](https://github.com/ssciwr/sentinel-rat-pipeline). Only new images are used (`analyzed_at` is `NULL`), and late images are merged into the existing rows.
+
+The dashboard uses that same timezone and reads predator/prey roles from `taxonomy.is_predator`.
+
+# Multiple detection models
+To support future interoperability should that be needed/should multiple versions of models be present in the database, the `DASHBOARD_DET_MODEL_ID` parameter can be set to control to the model ID to display.
+
+To prevent incorrect System State in the UI, only data from one single model is ever used.
 
 **Counting**
 
@@ -182,6 +204,7 @@ Initialize the database schema:
 ```bash
 python src/dashboard/init_db.py
 ```
+
 
 Finally, run the R tests:
 ```bash
