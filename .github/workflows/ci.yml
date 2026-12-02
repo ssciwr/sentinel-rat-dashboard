@@ -70,19 +70,18 @@ jobs:
           Rscript -e 'library(reticulate); packageVersion("reticulate")'
           Rscript -e 'xml2::read_xml("<coverage/>")'
 
-      - name: Initialize database schema
-        run: python src/dashboard/init_db.py
-        env:
-          DATABASE_URL: postgresql+psycopg://sentinel_user:sentinel_pass@localhost:5432/sentinel_db
-
       - name: Run Python pytest
         run: pytest --cov --cov-branch --cov-report=xml:coverage-python.xml
-
         env:
           TESTCONTAINERS_RYUK_DISABLED: true
 
       - name: Run dashboard R tests
         run: Rscript -e 'testthat::test_dir("src/dashboard/tests/testthat", stop_on_failure = TRUE)'
+
+      - name: Initialize database schema for R integration tests
+        run: python src/dashboard/init_db.py
+        env:
+          DATABASE_URL: postgresql+psycopg://sentinel_user:sentinel_pass@localhost:5432/sentinel_db
 
       - name: Run R tests with coverage
         run: |
