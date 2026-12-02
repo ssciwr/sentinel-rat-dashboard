@@ -10,11 +10,19 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from dashboard.db.analysis_result import DeletedImagesError, daily_analysis_result_crud
-from dashboard.db.annotation_data import load_annotation_data
+from dashboard.db.annotation_data import load_annotation_data, load_image_detections
 from dashboard.db.annotations import save_annotation
 from dashboard.db.data_model import ClassificationCorrection, DetectionCorrection
 
-from .helpers import BBOX, DAY, add_detection, add_image, at, compute, daily_results
+from .helpers import (
+    BBOX,
+    DAY,
+    add_detection,
+    add_image,
+    at,
+    compute,
+    daily_results,
+)
 
 CORNERS = {"x0": 12, "y0": 18, "x1": 42, "y1": 58}
 
@@ -162,3 +170,89 @@ def test_deleted_images_warning_still_saves_the_correction(editor):
         editor.session.scalar(select(ClassificationCorrection)).corrected_taxonomy_id
         == editor.setup.mouse.id
     )
+
+
+# Keep the model result and the newly added box separately attributed in the editor.
+def test_image_detections_include_model_and_added_boxes(editor):
+    editor.setup.rat.species = "Rattus rattus"
+    editor.session.commit()
+    add_detection(editor.session, editor.setup, editor.image)
+    added = editor.save(event_type="bbox_created")
+    model_row, added_row = load_image_detections(editor.session, editor.image.id)
+    assert model_row["detection_id"] == str(editor.detection.id)
+    assert (model_row["label"], model_row["origin_type"]) == (
+        "Rattus rattus",
+        "machine",
+    )
+    assert added_row["detection_id"] == added["target_id"]
+    assert (added_row["label"], added_row["origin_type"]) == ("Mus musculus", "human")
+
+
+# Mark a model box removed using its original coordinates and omit it on reload.
+def test_remove_box_without_resending_coordinates(editor):
+    editor.save(event_type="bbox_deleted", bbox=None)
+    correction = editor.session.scalar(select(DetectionCorrection))
+    assert correction.action == "remove"
+    assert correction.corrected_bbox == BBOX
+    assert load_image_detections(editor.session, editor.image.id) == []
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"app_user_id": -1}, "active reviewer"),
+        ({"image_capture_id": -1}, "image no longer exists"),
+        ({"detection_id": "added-999"}, "does not belong"),
+        ({"event_type": "bbox_created", "bbox": None}, "bounding box is required"),
+    ],
+)
+# Tests below are AI generated completely for edge cases regarding detection models, detection default,
+# annotation modifications. They cover lines of code which we did not have code coverage for:
+
+# Leave the original image annotation intact when the editor sends invalid references.
+def test_invalid_annotation_request_leaves_no_correction(editor, overrides, message):
+    with pytest.raises(ValueError, match=message):
+        editor.save(**({"event_type": "bbox_edited"} | overrides))
+    assert editor.count(DetectionCorrection) == 0
+    assert editor.count(ClassificationCorrection) == 0
+    assert editor.detection.bbox == BBOX
+
+
+# Use the existing detection model when adding the first box to a frame.
+def test_first_box_on_empty_image_has_a_detection_model(editor):
+    image = add_image(editor.session, editor.setup, at(10))
+    saved = editor.save(event_type="bbox_created", image_capture_id=image.id)
+    correction = editor.session.scalar(select(DetectionCorrection))
+    assert correction.image_capture_id == image.id
+    assert correction.det_model_id == editor.setup.det_model.id
+    assert saved["target_id"] == f"added-{correction.new_detection_id}"
+
+
+# Keep a box unclassified if there is no model classification to correct.
+def test_species_change_requires_an_existing_classification(editor):
+    detection = add_detection(editor.session, editor.setup, editor.image)
+    with pytest.raises(ValueError, match="no species classification"):
+        editor.save(event_type="species_changed", detection_id=str(detection.id))
+    assert editor.count(DetectionCorrection) == 0
+    assert editor.count(ClassificationCorrection) == 0
+    assert detection.species_classifications == []
+
+
+# Leave the image intact when no detection model is available for a new box.
+def test_create_box_requires_a_detection_model(
+    get_session, created_image, created_app_user
+):
+    image, user = created_image(), created_app_user()
+    with pytest.raises(ValueError, match="No detection model"):
+        save_annotation(
+            get_session,
+            app_user_id=user.id,
+            image_capture_id=image.id,
+            detection_id="",
+            event_type="bbox_created",
+            bbox=CORNERS,
+            species="Mus musculus",
+        )
+    assert correction_count(get_session, DetectionCorrection) == 0
+    assert correction_count(get_session, ClassificationCorrection) == 0
+    assert load_image_detections(get_session, image.id) == []
