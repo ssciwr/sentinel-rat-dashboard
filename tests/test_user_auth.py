@@ -83,3 +83,19 @@ def test_invalid_username_preserves_user(get_session, created_app_user, username
     assert user.full_name == "Test User"
     assert user.password == "encoded-password"
     assert len(app_user_crud.select(get_session)) == 1
+
+
+# AI-Generated
+# Report a missing account if it disappears before the password update.
+def test_set_password_reports_missing_user(get_session, created_app_user, monkeypatch):
+    user = created_app_user()
+    username, password, user_id = user.username, user.password, user.id
+    monkeypatch.setattr(app_user_crud, "update", lambda *args, **kwargs: None)
+    with pytest.raises(ValueError, match="User no longer exists"):
+        app_user_crud.set_password(
+            get_session, username=username, password=STORED_PASSWORD
+        )
+    login = app_user_crud.get_login(get_session, username)
+    assert login["app_user_id"] == user_id
+    assert login["password"] == password
+    assert login["is_active"] is True
