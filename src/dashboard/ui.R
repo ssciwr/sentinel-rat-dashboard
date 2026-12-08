@@ -8,7 +8,7 @@ source("ui/components/analytics_tabs.R", local = TRUE)
 source("ui/settings.R", local = TRUE)
 
 ui <- bslib::page_navbar(
-  title = "SENTINEL-RAT V12",
+  title = "SENTINEL-RAT",
   id = "tabs",
   selected = "spatial",
   theme = bslib::bs_theme(
@@ -35,12 +35,5 @@ ui <- bslib::page_navbar(
   settings_ui(),
   bslib::nav_item(actionButton(
     "start-dashboard-tour", "Tour", icon = sentinel_icon("info-circle"), class = "btn-outline-light btn-sm"
-  )),
-  footer = htmlTemplate(
-    filename = "ui/templates/annotation_modal.html",
-    previous_icon = sentinel_icon("chevron-left"),
-    next_icon = sentinel_icon("chevron-right"),
-    close_icon = sentinel_icon("x-lg"),
-    species_options = lapply(valid_detection_labels, function(species) tags$option(value = species, species))
-  )
+  ))
 )
