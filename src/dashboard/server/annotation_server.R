@@ -10,6 +10,10 @@
 
 register_annotation_server <- function(input, output, session, state, auth = NULL, save_correction = save_detection_annotation) {
   annotation_targets <- new.env(parent = emptyenv())
+  annotation_save_status <- reactiveVal(NULL)
+  sign_in_to_edit <- "Sign in to edit detections."
+  output$annotation_save_status <- renderText(annotation_save_status())
+  outputOptions(output, "annotation_save_status", suspendWhenHidden = FALSE)
 	selected_camera_record <- reactive({
     req(state$selected_camera_name())
     map_snapshot(input$time_slider, camera_logs = state$camera_day_logs()) %>%
@@ -57,6 +61,8 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
     annotations_by_image[[image_id]] <- annotations
     state$annotation_overrides(annotations_by_image)
     state$annotation_modal_open(TRUE)
+    editable <- !is.null(auth) && auth$can_manage_cameras()
+    annotation_save_status(if (editable) "Changes save automatically." else sign_in_to_edit)
     # Annotorious and a html template plus some light JS code takes care of parsing this, displaying editable bbxoes and letting the suer return updated annotation data
     session$sendCustomMessage(
       "open_annotation_modal",
@@ -64,7 +70,8 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
         image = frame,
         index = index,
         total = nrow(images),
-        open = open
+        open = open,
+        editable = editable
       )
     )
     TRUE
@@ -91,15 +98,14 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
 
   # Manage pagination as such through out lsit of detections for this camera
   observeEvent(input$prev_camera_image, {
-    images <- selected_camera_images()
-    req(nrow(images) > 0)
-    state$selected_image_index(if (state$selected_image_index() <= 1) nrow(images) else state$selected_image_index() - 1)
+    req(state$selected_image_index() > 1)
+    state$selected_image_index(state$selected_image_index() - 1)
   })
 
   observeEvent(input$next_camera_image, {
     images <- selected_camera_images()
-    req(nrow(images) > 0)
-    state$selected_image_index(if (state$selected_image_index() >= nrow(images)) 1 else state$selected_image_index() + 1)
+    req(state$selected_image_index() < nrow(images))
+    state$selected_image_index(state$selected_image_index() + 1)
   })
 
   observeEvent(input$open_annotation, {
@@ -116,11 +122,11 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
     images <- selected_camera_images()
     req(nrow(images) > 0)
     step <- as.integer(input$annotation_frame_step$step)
-    if (is.na(step)) {
-      return()
-    }
+    req(length(step) == 1, step %in% c(-1L, 1L))
     previous_index <- state$selected_image_index()
-    state$selected_image_index(((previous_index - 1 + step) %% nrow(images)) + 1)
+    next_index <- previous_index + step
+    req(next_index >= 1, next_index <= nrow(images))
+    state$selected_image_index(next_index)
     if (!send_annotation_editor_frame(TRUE)) state$selected_image_index(previous_index)
   })
 
@@ -141,8 +147,9 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
     req(nrow(images) > 0, identical(image_id, images$image_id[state$selected_image_index()]))
 
 
-    saved <- if (is.null(auth) || !auth$can_manage_cameras()) {
-      showNotification("Sign in from Settings to save corrections.", type = "warning")
+    editable <- !is.null(auth) && auth$can_manage_cameras()
+    saved <- if (!editable) {
+      showNotification(sign_in_to_edit, type = "warning")
       NULL
     } else {
       annotation_key <- paste(image_id, detection_id, sep = "/") # ID fo the image is used as a reference
@@ -159,6 +166,7 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
     }
     annotations_by_image <- state$annotation_overrides()
     if (is.null(saved)) {
+      annotation_save_status(if (editable) "Changes could not be saved. The previous saved boundary boxes were restored." else sign_in_to_edit)
       state$last_correction("Not saved. The last saved annotations have been restored.")
       session$sendCustomMessage("restore_annotations", list(image_id = image_id, annotations = annotations_by_image[[image_id]]))
       return()
@@ -166,6 +174,7 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
     if (isTRUE(saved$analysis_warning)) {
       showNotification("Correction saved, but daily results could not be updated because some images were deleted.", type = "warning")
     }
+    annotation_save_status("Changes saved automatically.")
     if (is.list(payload$annotations)) {
       annotations_by_image[[image_id]] <- payload$annotations
       state$annotation_overrides(annotations_by_image)
@@ -205,30 +214,34 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
     index <- min(max(state$selected_image_index(), 1), nrow(images))
     # Some JS embedded here in fake "R html". This could be in another template since it jsut references document JS functions getting ID and actions upon them, but it's here becuse the img data needs to be set (src which makes it appear) so it makes sense to have these here.
     frame <- images[index, ]
-    annotation_click <- "var button = document.getElementById('open_annotation'); if (button) { button.click(); }"
+    annotation_click <- "var button = document.getElementById('open_annotation'); if (button) { button.focus(); button.click(); }"
     div(
       class = "camera-frame",
       div(
         class = "camera-frame-image-wrap",
-        role = "button",
-        tabindex = "0",
-        onclick = annotation_click,
-        onkeydown = paste("if (event.key === 'Enter' || event.key === ' ') { event.preventDefault();", annotation_click, "}"),
-        tags$img(src = camera_frame_image(frame), alt = paste("Camera frame", frame$image_id)),
+        tags$img(src = camera_frame_image(frame), alt = paste("Camera frame", frame$image_id), onclick = annotation_click),
         tagList(preview_bbox_tags(frame$image_id, selected_camera_day()$detections))
       ),
       div(
-        class = "camera-meta",
-        span(format(frame$timestamp, "%Y-%m-%d %H:%M UTC")),
-        div(class = "camera-detection-actions", span(detection_count_label(frame$detection_count)))
-      ),
-      div(
         class = "camera-controls",
-        actionButton("prev_camera_image", NULL, icon = sentinel_icon("chevron-left"), class = "btn-default", title = "Previous frame"),
-        span(class = "camera-index", paste("Frame", index, "of", nrow(images))),
-        actionButton("next_camera_image", NULL, icon = sentinel_icon("chevron-right"), class = "btn-default", title = "Next frame")
-      )
+        if (index > 1) actionButton("prev_camera_image", NULL, icon = sentinel_icon("chevron-left"), title = "Previous image capture"),
+        div(class = "camera-index",
+          div(paste("Recorded at", format(frame$timestamp, "%H:%M UTC · %Y-%m-%d", tz = "UTC"))),
+          div(class = "camera-meta fw-normal", sprintf("Image %d/%d", index, nrow(images)))
+        ),
+        if (index < nrow(images)) actionButton("next_camera_image", NULL, icon = sentinel_icon("chevron-right"), title = "Next image capture")
+      ),
+      uiOutput("camera_editor_button", class = "text-center")
     )
+  })
+
+# This loading spinner helps the UI behave more as the user would expect
+  output$camera_editor_button <- renderUI({
+    req(nrow(selected_camera_images()) > 0)
+    actionButton("open_annotation", tagList(
+      span(class = "camera-annotation-loading spinner-border spinner-border-sm me-1", `aria-hidden` = "true"),
+      "Edit detections"
+    ), class = "camera-annotation-button dashboard-primary-button d-inline-flex align-items-center justify-content-center px-3 py-2 rounded-pill text-nowrap fw-bold")
   })
 
   output$correction_status <- renderUI({
@@ -240,18 +253,6 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
     if (is.null(state$selected_camera_name())) return(NULL)
     camera <- selected_camera_record()
     req(nrow(camera) > 0)
-    camera_images <- selected_camera_images()
-    modify_button <- if (nrow(camera_images) > 0) {
-      actionButton("open_annotation", label = NULL, icon = icon("robot"), class = "inspector-modify", title = "Review ML detections")
-    } else {
-      tags$button(
-        type = "button",
-        class = "btn btn-default inspector-modify is-disabled",
-        disabled = "disabled",
-        title = "No detections to modify",
-        icon("robot")
-      )
-    }
     absolutePanel(
       class = "inspector-panel",
       fixed = TRUE,
@@ -262,23 +263,31 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
       div(class = "box card p-3",
           div(
             class = "inspector-header",
-            div(class = "d-flex align-items-center gap-2 overflow-hidden",
-              div(class = "inspector-title", camera$camera_name),
-              settings_modal_link("camera_edit_open", sentinel_icon("pencil"), class = "btn inspector-edit", title = "Edit camera")
+            div(class = "d-flex flex-grow-1 flex-wrap align-items-center gap-2 overflow-hidden",
+              div(class = "d-flex align-items-center gap-2 overflow-hidden",
+                div(class = "inspector-title", camera$camera_name),
+                settings_modal_link("camera_edit_open", sentinel_icon("pencil"), class = "btn inspector-edit flex-shrink-0", title = "Edit camera")
+              ),
+              div(class = "d-flex flex-wrap align-items-center gap-1",
+                span(class = "small", sprintf("%.0f Detections", camera$total_activity)),
+                span(class = "badge bg-light text-dark fw-normal", sprintf("Prey: %.0f", camera$rodent_activity)),
+                span(class = "badge bg-light text-dark fw-normal", sprintf("Predator: %.0f", camera$predator_count))
+              )
             ),
             div(
-              class = "inspector-actions",
-              downloadLink("download_detections", sentinel_icon("database"), class = "database-download", title = "Download detections CSV"),
-              modify_button,
+              class = "inspector-actions align-self-start",
+              downloadLink("download_detections", tagList(sentinel_icon("download"), "Data"),
+                class = "database-download w-auto px-2 gap-1 rounded-pill", title = "Download detections CSV"),
               actionButton("close_inspector", label = NULL, icon = sentinel_icon("x-lg"), class = "inspector-close", title = "Close")
             )
           ),
-          div(
-            class = "activity-counts",
-            metric_count("Prey", camera$rodent_activity, predator_heat_low_hex),
-            metric_count("Predator", camera$predator_count, predator_heat_high_hex)
+          div(class = "position-relative",
+            uiOutput("camera_image_panel"),
+            div(class = "camera-image-loading text-center py-3", role = "status",
+              span(class = "spinner-border", `aria-hidden` = "true"),
+              span(class = "visually-hidden", "Loading camera image")
+            )
           ),
-          uiOutput("camera_image_panel"),
           uiOutput("correction_status"))
     )
   })
