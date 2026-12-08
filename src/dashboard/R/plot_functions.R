@@ -1,9 +1,11 @@
-# Always use rodent activity as the first default
-timeline_xaxis <- function(title) {
+# Open on the latest calendar month with stored results.
+timeline_xaxis <- function(title, analysis_days) {
+  month_start <- as.Date(format(max(analysis_days), "%Y-%m-01"))
+  next_month <- seq(month_start, by = "month", length.out = 2L)[2L]
   list(
     title = title,
     type = "date",
-    range = as.POSIXct(c("2026-09-01", "2026-09-30"), tz = "UTC"),
+    range = c(month_start, next_month),
     fixedrange = FALSE
   )
 }
@@ -12,17 +14,19 @@ timeline_xaxis <- function(title) {
 spark_plot <- function(data, value, color) {
   plot_ly(
     data,
-    x = ~timestamp,
+    x = ~date,
     y = data[[value]],
     type = "scatter",
-    mode = "lines",
+    mode = "lines+markers",
+    color = I(color),
+    marker = list(size = 4),
     fill = "tozeroy",
-    line = list(color = color, width = 2),
+    line = list(width = 2),
     fillcolor = alpha(color, 0.16)
   ) %>%
     layout(
       margin = list(l = 28, r = 12, t = 6, b = 24),
-      xaxis = list(type = "date", title = "", showgrid = FALSE),
+      xaxis = c(timeline_xaxis("", data$date), list(showgrid = FALSE)),
       yaxis = list(title = "", showgrid = TRUE, zeroline = FALSE),
       showlegend = FALSE
     ) %>%

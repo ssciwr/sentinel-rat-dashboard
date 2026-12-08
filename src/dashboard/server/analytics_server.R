@@ -23,13 +23,13 @@ register_analytics_server <- function(output) {
   })
 
   output$combinedPlot <- renderPlotly({
-    plot_ly(activity_logs, x = ~timestamp) %>%
+    plot_ly(activity_logs, x = ~date) %>%
       add_lines(y = ~rat_count, name = "Rodent abundance", line = list(color = "#dd4b39")) %>%
       add_lines(y = ~other_count, name = "Non-target activity", line = list(color = "#d8c56f")) %>%
       add_lines(y = ~predator_pressure_pct, name = "Predator pressure", yaxis = "y2", line = list(color = predator_colour_hex)) %>%
       layout(
         dragmode = "pan",
-        xaxis = timeline_xaxis("Time"),
+        xaxis = timeline_xaxis("Time", activity_logs$date),
         yaxis = list(title = "Detections"),
         yaxis2 = list(title = "Predator share (%)", overlaying = "y", side = "right", range = c(0, 100)),
         legend = list(orientation = "h", x = 0, y = 1.12)
