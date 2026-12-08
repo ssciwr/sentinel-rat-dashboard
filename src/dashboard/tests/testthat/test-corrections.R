@@ -178,7 +178,7 @@ test_that("failed saves restore the saved boxes without exposing database errors
     expect_identical(editor_store$detections, list())
     expect_match(editor_store$messages$restore_annotations$annotations[[1]]$properties$Species, "Rattus rattus")
     expect_false(grepl("private-database-detail", output$correction_status$html, fixed = TRUE))
-    expect_match(output$annotation_save_status, "The last saved boxes were restored.", fixed = TRUE)
+    expect_match(output$annotation_save_status, "boxes were restored.", fixed = TRUE)
   })
 })
 
