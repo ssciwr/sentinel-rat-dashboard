@@ -12,6 +12,7 @@ register_settings_server <- function(input, output, session, fetch_user = fetch_
   })
 
   output$settings_title <- renderText({
+    if (!isTRUE(credentials$result)) return("Sign in")
     if (!can_manage_cameras()) return("Settings")
     if (adding_camera()) "Add New Camera" else "Edit Existing Camera"
   })
