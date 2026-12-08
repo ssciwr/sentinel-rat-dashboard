@@ -79,7 +79,8 @@ test_that("the settings menu offers login without public sign-up", {
     menu <- output$settings_menu$html
     expect_match(menu, 'id="settings_open".*Login')
     expect_false(grepl("register|Create account", menu))
-    expect_false(grepl("Sign in/up", output$settings_button$html, fixed = TRUE))
+    expect_match(output$settings_button$html, "Sign in$")
+    expect_match(as.character(settings_ui()), "btn-outline-light")
     expect_match(output$settings_auth$html, 'id="settings_login-user_id"')
   })
 })

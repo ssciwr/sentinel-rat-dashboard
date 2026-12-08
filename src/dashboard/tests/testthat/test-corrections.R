@@ -5,20 +5,17 @@ correction_server <- function(input, output, session) {
   for (source_file in c("server/annotation_server.R", "R/image_functions.R", "R/label_functions.R", "ui/components/icons.R", "ui/settings.R")) {
     source(file.path("../..", source_file), local = TRUE)
   }
-  camera_images <- data.frame(
+  camera_images <- reactiveVal(data.frame(
     image_id = "1", camera_name = "Test camera", date = as.Date("2026-09-01"),
     timestamp = as.POSIXct("2026-09-01 08:30:00", tz = "UTC"), detection_count = 1L,
     image_path = dashboard_test_image
-  )
+  ))
   detections <- data.frame(
     image_id = "1", detection_id = "1", x = 10, y = 20, width = 80, height = 60,
     label = "Rattus rattus", confidence = 0.9, origin_type = "model", origin_name = "Test model"
   )
-  predator_heat_low_hex <- "#245c78"
-  predator_heat_high_hex <- "#1f5f3a"
-
   map_snapshot <- function(value, camera_logs = NULL) {
-    data.frame(camera_id = 1L, camera_name = "Test camera", rodent_activity = 1L, predator_count = 0L)
+    data.frame(camera_id = 1L, camera_name = "Test camera", rodent_activity = 3L, predator_count = 1L, total_activity = 4L)
   }
   selected_map_day <- function(value) as.Date("2026-09-01")
   species_correction <- list(
@@ -33,7 +30,7 @@ correction_server <- function(input, output, session) {
   fetch_saved_image_annotations <- function(image_id) image_annotations(image_id, detections)
   fetch_annotation_data <- function(camera_id, day) {
     stopifnot(camera_id == 1L, day == as.Date("2026-09-01"))
-    list(images = camera_images, detections = detections)
+    list(images = camera_images(), detections = detections)
   }
   save_correction <- function(payload, app_user_id) {
     if (isTRUE(editor_store$fail)) stop("private-database-detail")
@@ -55,14 +52,74 @@ correction_server <- function(input, output, session) {
 }
 
 
-test_that("Edit button for correction is always present, shows create account option if logged out", {
+test_that("the camera frame offers detection editing with or without a signed-in account", {
   for (signed_in in c(FALSE, TRUE)) testServer(correction_server, {
     if (signed_in) login_settings(session)
     inspector <- output$inspector_panel$html
-    expect_match(inspector, 'id="open_annotation"')
-    expect_match(output$camera_image_panel$html, "open_annotation")
-    expect_false(grepl("Create account to correct", inspector, fixed = TRUE))
-    expect_identical(auth$can_manage_cameras(), signed_in)
+    controls <- xml2::read_html(output$camera_editor_button$html)
+    edit_button <- xml2::xml_find_first(controls, '//button[@id="open_annotation"]')
+    expect_equal(trimws(xml2::xml_text(edit_button)), "Edit detections")
+    expect_length(xml2::xml_find_all(edit_button, ".//i"), 0)
+    expect_no_match(output$camera_image_panel$html, 'id="open_annotation"')
+    download <- xml2::xml_find_first(xml2::read_html(inspector), '//a[@id="download_detections"]')
+    expect_equal(trimws(xml2::xml_text(download)), "Data")
+    expect_equal(xml2::xml_attr(xml2::xml_find_first(download, ".//use"), "href"), "icons/bootstrap-icons.svg#download")
+    session$setInputs(open_annotation = 1)
+    expect_identical(editor_store$messages$open_annotation_modal$editable, signed_in)
+  })
+})
+
+# AI-Generated
+test_that("the image preview shows the time, date, and image position in order", {
+  testServer(correction_server, {
+    frame <- xml2::read_html(output$camera_image_panel$html)
+    image_details <- xml2::xml_find_all(frame, '//div[@class="camera-index"]/div')
+    expect_equal(xml2::xml_text(image_details), c("Recorded at 08:30 UTC · 2026-09-01", "Image 1/1"))
+    expect_length(xml2::xml_find_all(frame, '//div[@class="camera-controls"]/following-sibling::div[@id="camera_editor_button"]'), 1)
+    expect_no_match(output$camera_image_panel$html, "1 detection")
+    expect_no_match(output$camera_image_panel$html, 'id="(next|prev)_camera_image"')
+  })
+})
+
+# AI-Generated
+test_that("the header shows camera-day totals with separate species badges", {
+  testServer(correction_server, {
+    inspector <- output$inspector_panel$html
+    header <- xml2::xml_find_first(xml2::read_html(inspector), '//div[@class="inspector-header"]')
+    badges <- xml2::xml_find_all(header, './/span[contains(@class, "badge bg-light")]')
+    expect_match(xml2::xml_text(header), "4 Detections")
+    expect_equal(xml2::xml_text(badges), c("Prey: 3", "Predator: 1"))
+    expect_match(inspector, "Loading camera image")
+  })
+})
+
+# AI-Generated
+test_that("navigation is available only in the direction of another capture", {
+  testServer(correction_server, {
+    camera_images(rbind(camera_images(), transform(camera_images(), image_id = "2")))
+    expect_match(output$camera_image_panel$html, 'id="next_camera_image"')
+    expect_no_match(output$camera_image_panel$html, 'id="prev_camera_image"')
+    session$setInputs(next_camera_image = 1, open_annotation = 1)
+    expect_match(output$camera_image_panel$html, 'id="prev_camera_image"')
+    expect_no_match(output$camera_image_panel$html, 'id="next_camera_image"')
+    expect_equal(editor_store$messages$open_annotation_modal$index, 2)
+    session$setInputs(annotation_frame_step = list(step = 1))
+    expect_equal(state$selected_image_index(), 2)
+  })
+})
+
+# AI-Generated
+test_that("both views can step back without wrapping past the first capture", {
+  testServer(correction_server, {
+    camera_images(rbind(camera_images(), transform(camera_images(), image_id = "2")))
+    session$setInputs(next_camera_image = 1)
+    session$setInputs(prev_camera_image = 1)
+    expect_equal(state$selected_image_index(), 1)
+    session$setInputs(next_camera_image = 2, open_annotation = 1)
+    session$setInputs(annotation_frame_step = list(step = -1))
+    expect_equal(editor_store$messages$open_annotation_modal$index, 1)
+    session$setInputs(annotation_frame_step = list(step = -1, nonce = 2))
+    expect_equal(state$selected_image_index(), 1)
   })
 })
 
@@ -107,6 +164,7 @@ test_that("signed-in reviewers save corrections under their account", {
     expect_match(state$last_correction(), "^Saved.*Mus musculus")
     expect_identical(editor_store$detections[["1"]]$reviewer, 1L)
     expect_identical(state$annotation_overrides()[["1"]], species_correction$annotations)
+    expect_identical(output$annotation_save_status, "Changes saved automatically.")
   })
 })
 
@@ -120,6 +178,7 @@ test_that("failed saves restore the saved boxes without exposing database errors
     expect_identical(editor_store$detections, list())
     expect_match(editor_store$messages$restore_annotations$annotations[[1]]$properties$Species, "Rattus rattus")
     expect_false(grepl("private-database-detail", output$correction_status$html, fixed = TRUE))
+    expect_match(output$annotation_save_status, "The last saved boxes were restored.", fixed = TRUE)
   })
 })
 
