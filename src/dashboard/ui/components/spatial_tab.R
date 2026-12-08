@@ -15,6 +15,14 @@ spatial_tab <- function() {
         map_timeline()
       )
     ),
-    uiOutput("inspector_panel")
+    uiOutput("inspector_panel"),
+    htmlTemplate(
+      filename = "ui/templates/annotation_modal.html",
+      previous_icon = sentinel_icon("chevron-left"),
+      next_icon = sentinel_icon("chevron-right"),
+      close_icon = sentinel_icon("x-lg"),
+      delete_icon = sentinel_icon("trash"),
+      species_options = lapply(valid_detection_labels, function(species) tags$option(value = species, species))
+    )
   )
 }

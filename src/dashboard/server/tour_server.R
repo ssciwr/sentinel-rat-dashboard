@@ -17,7 +17,7 @@ register_tour_server <- function(input, session, state) {
       text = "Click a camera to see its detection counts and continue. A high predator pressure can come from many detections or just a few. If no cameras are visible, close the tour and adjust the map or filters.",
       buttons = list(back_button))$
     step(id = "inspector", el = ".inspector-panel", title = "Inspect detections", position = "left",
-      text = "Review machine learning detections using the robot button or image. Move a box, add a detection, or correct its species. Use the pencil beside the name to edit the camera.",
+      text = "Choose Edit detections or click the image. Move a box, add a detection, or correct its species. Use the pencil beside the name to edit the camera.",
       buttons = list(back_button, list(action = "next", text = "Done")))
 
   observeEvent(input[["start-dashboard-tour"]], {

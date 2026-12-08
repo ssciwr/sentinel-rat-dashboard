@@ -93,8 +93,3 @@ camera_frame_payload <- function(frame, annotations) {
     annotations = annotations
   )
 }
-
-detection_count_label <- function(count) {
-  label <- ifelse(count == 1, "detection", "detections")
-  paste(count, label)
-}
