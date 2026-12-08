@@ -3,7 +3,7 @@ settings_ui <- function() {
   bslib::nav_item(
     div(class = "dropdown",
       tags$button(
-        type = "button", class = "btn btn-primary btn-sm dropdown-toggle",
+        type = "button", class = "btn btn-outline-light btn-sm dropdown-toggle",
         `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
         uiOutput("settings_button", inline = TRUE)
       ),
@@ -14,7 +14,8 @@ settings_ui <- function() {
       div(class = "modal-dialog", div(class = "modal-content",
         div(class = "modal-header",
           tags$h4(id = "camera-settings-title", class = "modal-title", textOutput("settings_title", inline = TRUE)),
-          tags$button(type = "button", class = "btn-close", `data-bs-dismiss` = "modal", `aria-label` = "Close")
+          tags$button(type = "button", class = "btn inspector-close", `data-bs-dismiss` = "modal", `aria-label` = "Close",
+            span("×", class = "fs-4 lh-1", `aria-hidden` = "true"))
         ),
         div(class = "modal-body",
           uiOutput("settings_auth"),
@@ -32,6 +33,12 @@ settings_ui <- function() {
 settings_login_ui <- function() {
   login <- htmltools::tagQuery(shinymanager::auth_ui("settings_login"))
   login <- login$filter(".panel-auth")$removeClass("panel-auth")
+  login <- login$children("br")$remove()$resetSelected()
+  login <- login$find("#settings_login-shinymanager-auth-head")$parent()$remove()$resetSelected()
+  login <- login$find(".panel-body > br")$remove()$resetSelected()
+  login <- login$find("#settings_login-container-btn-ok > br")$remove()$resetSelected()
+  login <- login$find("#settings_login-go_auth")$
+    addClass("dashboard-primary-button rounded-pill fw-bold mt-2 py-2")$resetSelected()
   login$find(".row > .col-sm-4")$removeAttrs("class")$addClass("col-12")$allTags()
 }
 
