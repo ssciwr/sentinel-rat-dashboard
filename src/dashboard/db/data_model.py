@@ -771,7 +771,8 @@ class Event(Base):
     end_time: Mapped[DateTime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )
-    # end_time - start_time, or SINGLE_IMAGE_EVENT_LENGTH for an event of one image
+    # end_time - start_time, or SINGLE_IMAGE_EVENT_LENGTH if they are equal, e.g. for
+    # an event of one image
     duration: Mapped[timedelta] = mapped_column(Interval, nullable=False)
     det_model_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("ml_model.id"), nullable=False, index=True
@@ -781,8 +782,11 @@ class Event(Base):
     )
     # MaxN: the highest number of animals of the species in a single image of the
     # event, so that an animal seen in several images counts once
-    max_taxo_count: Mapped[int] = mapped_column(Integer, nullable=False)
-    # average confidence of the detections of the species in the event
+    max_n: Mapped[int] = mapped_column(Integer, nullable=False)
+    # number of the species in the event, over all of its images:
+    # the winning classification of each detection, or a species set by a user
+    taxonomy_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    # average classification confidence (1.0 for a species set by a user)
     avg_confidence: Mapped[float] = mapped_column(Float, nullable=False)
     # number of images in the event
     image_count: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -796,7 +800,11 @@ class Event(Base):
             name="uq_event",
         ),
         CheckConstraint("end_time >= start_time", name="ck_event_time_order"),
-        CheckConstraint("max_taxo_count >= 1", name="ck_event_max_taxo_count"),
+        CheckConstraint("max_n >= 1", name="ck_event_max_n"),
+        CheckConstraint(
+            "taxonomy_count >= max_n",
+            name="ck_event_taxonomy_count",
+        ),
         CheckConstraint("image_count >= 1", name="ck_event_image_count"),
     )
 
