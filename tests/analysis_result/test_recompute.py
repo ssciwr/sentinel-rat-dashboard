@@ -22,7 +22,7 @@ from .helpers import (
 
 
 def test_recompute_rebuilds_day_and_drops_stale_rows(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.6)])
     compute(get_session)
     # a new, more confident classification doesn't trigger a recompute by itself
@@ -46,7 +46,7 @@ def test_recompute_rebuilds_day_and_drops_stale_rows(get_session, setup):
 
 
 def test_recompute_includes_moved_images(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.6)])
     add_detection(get_session, setup, image, [(setup.mouse, 0.4)])
     compute(get_session)
@@ -60,7 +60,7 @@ def test_recompute_includes_moved_images(get_session, setup):
 
 
 def test_recompute_refused_when_images_are_gone(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.6)])
     compute(get_session)
     image_crud.delete(get_session, image.id)
@@ -74,9 +74,9 @@ def test_recompute_refused_when_images_are_gone(get_session, setup):
 
 
 def test_correction_after_aggregation_recomputes_its_camera_and_day(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.6)])
-    other_image = add_image(get_session, setup, at(10), camera=setup.camera2)
+    other_image = add_image(get_session, setup, at(20), camera=setup.camera2)
     add_detection(get_session, setup, other_image, [(setup.rat, 0.5)])
     compute(get_session)
 
@@ -123,7 +123,7 @@ def test_correction_after_aggregation_recomputes_its_camera_and_day(get_session,
 
 
 def test_correction_before_aggregation_does_not_aggregate(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.6)])
 
     add_classification_correction(get_session, setup, setup.mouse, detection)
@@ -135,7 +135,7 @@ def test_correction_before_aggregation_does_not_aggregate(get_session, setup):
 def test_correction_is_rolled_back_when_recompute_fails(
     get_session, setup, monkeypatch
 ):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.6)])
     compute(get_session)
     monkeypatch.setenv("CLAS_CONF_THRESHOLD", "high")
@@ -150,7 +150,7 @@ def test_correction_is_rolled_back_when_recompute_fails(
 
 
 def test_correction_of_moved_image_updates_daily_results(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.6)])
     compute(get_session)
     image_crud.mark_image_as_moved(get_session, image.id)
@@ -163,7 +163,7 @@ def test_correction_of_moved_image_updates_daily_results(get_session, setup):
 
 
 def test_removing_an_added_detection_updates_daily_results(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     added = add_detection_correction(get_session, setup, image)
     classification_correction_crud.add(
         get_session,
@@ -181,7 +181,7 @@ def test_removing_an_added_detection_updates_daily_results(get_session, setup):
 
 
 def test_recompute_for_missing_image_does_nothing(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.6)])
     compute(get_session)
 
@@ -193,7 +193,7 @@ def test_recompute_for_missing_image_does_nothing(get_session, setup):
 
 
 def test_commit_without_image_commits_without_recompute(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.6)])
     compute(get_session)
     classification = detection.species_classifications[0]

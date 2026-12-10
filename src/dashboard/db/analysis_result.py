@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import Interval, delete, func, literal, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from dashboard.db.crud import CRUDBase
@@ -24,7 +24,33 @@ from .data_model import (
 )
 
 # timezone in which a day starts and ends, i.e. the timezone of the cameras
-ANALYSIS_TZ = os.getenv("ANALYSIS_TZ", "Asia/Colombo")
+ANALYSIS_TZ = os.getenv("ANALYSIS_TZ", "Europe/Berlin")
+
+
+def parse_analysis_time(value: str) -> time:
+    """Parse a local time of day like "12:00" for ANALYSIS_TIME.
+    Raises ValueError if it is not a time without timezone."""
+
+    try:
+        day_start = time.fromisoformat(value.strip())
+    except ValueError as exc:
+        raise ValueError(
+            f"ANALYSIS_TIME must be a time like 12:00, got {value!r}"
+        ) from exc
+    if day_start.tzinfo is not None:
+        raise ValueError(
+            f"ANALYSIS_TIME must not have a timezone (see ANALYSIS_TZ), got {value!r}"
+        )
+    return day_start
+
+
+# local time (in ANALYSIS_TZ) at which the daily analysis runs, which is also when an
+# analysis day starts and ends: each run covers the day since the previous run. By
+# default noon, so a day runs from noon to noon of the next date and a whole night
+# falls into one day. The day is named after the date it starts on.
+DAY_START = parse_analysis_time(os.getenv("ANALYSIS_TIME", "12:00"))
+_DAY_START_OFFSET = datetime.combine(date.min, DAY_START) - datetime.min
+
 
 # confidence of a species set by a user correction
 CORRECTED_CONFIDENCE = 1.0
@@ -79,13 +105,31 @@ def _zone(tz: str | ZoneInfo | None) -> ZoneInfo:
 def day_bounds(
     day: date, tz: str | ZoneInfo | None = None
 ) -> tuple[datetime, datetime]:
-    """Return the start (inclusive) and end (exclusive) of a day in a timezone.
+    """Return the start (inclusive) and end (exclusive) of a day in a timezone:
+    from DAY_START on the day to DAY_START on the next date.
     tz defaults to ANALYSIS_TZ."""
 
     zone = _zone(tz)
-    start = datetime.combine(day, time.min, tzinfo=zone)
-    end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=zone)
+    start = datetime.combine(day, DAY_START, tzinfo=zone)
+    end = datetime.combine(day + timedelta(days=1), DAY_START, tzinfo=zone)
     return start, end
+
+
+def day_of(moment: datetime, tz: str | ZoneInfo | None = None) -> date:
+    """Return the day (see day_bounds) that a moment falls into.
+    tz defaults to ANALYSIS_TZ."""
+
+    # shift the local wall time, so that DAY_START becomes midnight
+    return (moment.astimezone(_zone(tz)) - _DAY_START_OFFSET).date()
+
+
+def _sql_day_of(column, zone: ZoneInfo):
+    """SQL expression of day_of for a timestamptz column."""
+
+    # timezone() gives the local wall time, as in day_of
+    return func.date(
+        func.timezone(zone.key, column) - literal(_DAY_START_OFFSET, Interval())
+    )
 
 
 def _checked_threshold(name: str, threshold: float) -> float:
@@ -342,7 +386,8 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
         daily_analysis_result, one row per camera, detection model and taxonomy,
         and mark the images as analyzed (set analyzed_at).
 
-        The day runs from midnight to midnight in tz (defaults to ANALYSIS_TZ).
+        The day runs from DAY_START (ANALYSIS_TIME, by default noon) on `day`
+        to DAY_START on the next date in tz (defaults to ANALYSIS_TZ), see day_bounds.
         User corrections override the model results; per item, the latest one wins.
 
         Model results below a confidence threshold are left out, and each row stores
@@ -574,7 +619,7 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
 
         zone = _zone(tz)
         start, _ = day_bounds(before, zone)
-        local_day = func.date(func.timezone(zone.key, ImageCapture.captured_at))
+        local_day = _sql_day_of(ImageCapture.captured_at, zone)
         statement = (
             select(local_day)
             .where(
@@ -602,7 +647,7 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
             return
 
         zone = _zone(tz)
-        day = image.captured_at.astimezone(zone).date()
+        day = day_of(image.captured_at, zone)
         # wait for a running aggregation of the day, then check if it used the image
         _lock_day(session, day)
         session.refresh(image)
@@ -643,7 +688,7 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
         zone = _zone(tz)
         start, _ = day_bounds(before, zone)
 
-        local_day = func.date(func.timezone(zone.key, ImageCapture.captured_at))
+        local_day = _sql_day_of(ImageCapture.captured_at, zone)
         with_images = {
             (day, camera_id)
             for day, camera_id in session.execute(
@@ -656,7 +701,7 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
             (day, camera_id)
             for day, camera_id in session.execute(
                 select(
-                    func.date(func.timezone(zone.key, DailyAnalysisResult.start_time)),
+                    _sql_day_of(DailyAnalysisResult.start_time, zone),
                     DailyAnalysisResult.camera_id,
                 )
                 .where(DailyAnalysisResult.start_time < start)

@@ -71,7 +71,22 @@ Methods implemented in the CRUD classes are summarized in the following table:
 
 ### Daily analysis
 
-`daily_analysis_result_crud.compute_daily_results(session, day)` aggregates the images captured on a day (midnight to midnight in `ANALYSIS_TZ`, default `Asia/Colombo`) into one row per camera, detection model and taxonomy. It runs every night from the scheduler in [sentinel-rat-pipeline](https://github.com/ssciwr/sentinel-rat-pipeline). Only new images are used (`analyzed_at` is `NULL`), and late images are merged into the existing rows.
+`daily_analysis_result_crud.compute_daily_results(session, day)` aggregates the images captured on a day (from `ANALYSIS_TIME` on that date to `ANALYSIS_TIME` on the next date in `ANALYSIS_TZ`; defaults `12:00` and `Europe/Berlin`, so that a whole night falls into one day) into one row per camera, detection model and taxonomy. `ANALYSIS_TIME` is a local time like `12:00`; an invalid value raises `ValueError` on import, and it must match the value of the scheduler. It runs every day at `ANALYSIS_TIME`, over the day that just ended, from the scheduler in [sentinel-rat-pipeline](https://github.com/ssciwr/sentinel-rat-pipeline). Only new images are used (`analyzed_at` is `NULL`), and late images are merged into the existing rows.
+
+**Which day a run covers.** A day is named after the date it **starts** on, and each run aggregates the day that has just ended. With the defaults (`ANALYSIS_TIME=12:00`, `ANALYSIS_TZ=Europe/Berlin`):
+
+| Run at | Aggregates day | Images captured from | to (excluded) |
+|---|---|---|---|
+| 2026-12-10 12:00 | `2026-12-09` | 2026-12-09 12:00 | 2026-12-10 12:00 |
+| 2026-12-11 12:00 | `2026-12-10` | 2026-12-10 12:00 | 2026-12-11 12:00 |
+
+So day `2026-12-10` is the night from Dec 10 into Dec 11, and its results appear after the run at noon on Dec 11, **not** on Dec 10. For example:
+
+* images captured at 2026-12-10 20:00, 2026-12-11 03:00 and 2026-12-11 11:59 all belong to day `2026-12-10` (the same night);
+* an image captured at 2026-12-11 12:00 belongs to day `2026-12-11`, aggregated at noon on Dec 12;
+* `--date 2026-12-10` and `compute_daily_results(session, date(2026, 12, 10))` rebuild that night;
+* its rows in `daily_analysis_result` have `start_time` 2026-12-10 12:00+01:00 (11:00 UTC) and `end_time` 2026-12-11 12:00+01:00; the table has no date column.
+* a day is 24 hours, except when the clocks change in Germany: the day the clocks go forward (e.g. `2026-03-28`, noon on Mar 28 to noon on Mar 29) is 23 hours, and the day they go back (e.g. `2026-10-24`) is 25 hours, so that every day still runs from noon to noon in local time.
 
 **Counting**
 

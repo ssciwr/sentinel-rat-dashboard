@@ -17,7 +17,7 @@ from .helpers import (
 
 
 def test_compute_filters_detections_below_threshold(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     rat = [(setup.rat, 0.9)]  # 0.9 is the classification confidence
     add_detection(get_session, setup, image, rat, det_confidence=0.49)  # below
     add_detection(get_session, setup, image, rat, det_confidence=0.5)  # at threshold
@@ -31,7 +31,7 @@ def test_compute_filters_detections_below_threshold(get_session, setup):
 
 
 def test_compute_filters_classifications_below_threshold(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.49)])  # below
     add_detection(get_session, setup, image, [(setup.rat, 0.5)])  # at threshold
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])  # above
@@ -44,7 +44,7 @@ def test_compute_filters_classifications_below_threshold(get_session, setup):
 
 
 def test_compute_applies_threshold_to_all_models(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(
         get_session,
         setup,
@@ -68,7 +68,7 @@ def test_compute_applies_threshold_to_all_models(get_session, setup):
 def test_compute_uses_thresholds_of_the_environment(get_session, setup, monkeypatch):
     monkeypatch.setenv("DET_CONF_THRESHOLD", "0.5")
     monkeypatch.setenv("CLAS_CONF_THRESHOLD", "0.6")
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)], det_confidence=0.4)
     add_detection(get_session, setup, image, [(setup.rat, 0.5)], det_confidence=0.6)
     add_detection(get_session, setup, image, [(setup.mouse, 0.7)], det_confidence=0.6)
@@ -84,7 +84,7 @@ def test_compute_uses_thresholds_of_the_environment(get_session, setup, monkeypa
 
 
 def test_compute_marks_image_analyzed_when_all_results_are_filtered(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
 
     assert compute(get_session, clas_threshold=0.8) == []
@@ -94,7 +94,7 @@ def test_compute_marks_image_analyzed_when_all_results_are_filtered(get_session,
 
 
 def test_thresholds_do_not_filter_user_corrections(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
 
     # the user set the species of a detection below both thresholds
     reclassified = add_detection(
@@ -134,7 +134,7 @@ def test_thresholds_do_not_filter_user_corrections(get_session, setup):
 
 
 def test_removed_detection_stays_removed_with_thresholds(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     removed = add_detection(get_session, setup, image, [(setup.rat, 0.9)])
     add_detection_correction(get_session, setup, image, removed, action="remove")
 
@@ -144,12 +144,12 @@ def test_removed_detection_stays_removed_with_thresholds(get_session, setup):
 
 
 def test_late_images_use_thresholds_of_the_rows_of_their_camera(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
 
     # passes the old threshold, not the new one
-    late = add_image(get_session, setup, at(11))
+    late = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, late, [(setup.rat, 0.6)])
     add_detection(get_session, setup, late, [(setup.mouse, 0.6)])
     # below the old threshold
@@ -164,11 +164,11 @@ def test_late_images_use_thresholds_of_the_rows_of_their_camera(get_session, set
 
 
 def test_camera_without_rows_of_the_day_uses_current_thresholds(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
 
-    other_camera = add_image(get_session, setup, at(11), camera=setup.camera2)
+    other_camera = add_image(get_session, setup, at(21), camera=setup.camera2)
     add_detection(get_session, setup, other_camera, [(setup.rat, 0.8)])
     compute(get_session, clas_threshold=0.6)
 
@@ -179,7 +179,7 @@ def test_camera_without_rows_of_the_day_uses_current_thresholds(get_session, set
 
 
 def test_recompute_replaces_rows_with_current_thresholds(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     add_detection(get_session, setup, image, [(setup.mouse, 0.4)])
     compute(get_session, clas_threshold=0.5)
@@ -201,7 +201,7 @@ def test_recompute_replaces_rows_with_current_thresholds(get_session, setup):
 
 def test_recompute_of_a_camera_leaves_other_cameras(get_session, setup):
     for camera in (setup.camera1, setup.camera2):
-        image = add_image(get_session, setup, at(10), camera=camera)
+        image = add_image(get_session, setup, at(20), camera=camera)
         add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
 
@@ -218,7 +218,7 @@ def test_correction_recompute_keeps_thresholds_of_its_rows(
     get_session, setup, monkeypatch, env_threshold
 ):
     """Also if the dashboard has no or other thresholds in its environment."""
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     removed = add_detection(get_session, setup, image, [(setup.rat, 0.9)])
     add_detection(get_session, setup, image, [(setup.rat, 0.8)])
     add_detection(get_session, setup, image, [(setup.mouse, 0.4)])
@@ -237,7 +237,7 @@ def test_correction_recompute_keeps_thresholds_of_its_rows(
 def test_correction_recompute_without_rows_uses_thresholds_of_the_environment(
     get_session, setup, monkeypatch
 ):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.9)  # everything is filtered
     assert daily_results(get_session) == {}
@@ -253,7 +253,7 @@ def test_correction_recompute_without_rows_uses_thresholds_of_the_environment(
 def test_recompute_without_keep_thresholds_uses_thresholds_of_the_environment(
     get_session, setup, monkeypatch
 ):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
 

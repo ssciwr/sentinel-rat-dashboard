@@ -29,11 +29,11 @@ def _recompute_all(session, before=NEXT_DAY, **kwargs):
 
 
 def test_recompute_all_rebuilds_every_past_camera_and_day(get_session, setup):
-    day1 = add_image(get_session, setup, at(0, 30))  # another date in UTC
+    day1 = add_image(get_session, setup, at(3, 0, NEXT_DAY))  # night of DAY
     add_detection(get_session, setup, day1, [(setup.rat, 0.7)])
-    day1_camera2 = add_image(get_session, setup, at(10), camera=setup.camera2)
+    day1_camera2 = add_image(get_session, setup, at(20), camera=setup.camera2)
     add_detection(get_session, setup, day1_camera2, [(setup.mouse, 0.4)])
-    day2 = add_image(get_session, setup, at(10, day=NEXT_DAY))
+    day2 = add_image(get_session, setup, at(20, day=NEXT_DAY))
     add_detection(get_session, setup, day2, [(setup.rat, 0.4)])
     for day in (DAY, NEXT_DAY):
         compute(get_session, day=day, clas_threshold=0.5)
@@ -58,7 +58,7 @@ def test_recompute_all_rebuilds_every_past_camera_and_day(get_session, setup):
 
 
 def test_recompute_all_leaves_days_from_before_on(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
 
     result = _recompute_all(get_session, before=DAY)
@@ -72,7 +72,7 @@ def test_recompute_all_leaves_days_from_before_on(get_session, setup):
 def test_recompute_all_uses_thresholds_of_the_environment(
     get_session, setup, monkeypatch
 ):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
 
@@ -84,7 +84,7 @@ def test_recompute_all_uses_thresholds_of_the_environment(
 
 
 def test_recompute_all_includes_moved_images(get_session, setup):
-    moved = add_image(get_session, setup, at(10))
+    moved = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, moved, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
     image_crud.mark_image_as_moved(get_session, moved.id)
@@ -96,11 +96,11 @@ def test_recompute_all_includes_moved_images(get_session, setup):
 
 
 def test_recompute_all_skips_camera_and_day_with_deleted_image(get_session, setup):
-    deleted = add_image(get_session, setup, at(10))
+    deleted = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, deleted, [(setup.rat, 0.7)])
-    kept = add_image(get_session, setup, at(11))
+    kept = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, kept, [(setup.rat, 0.7)])
-    other_camera = add_image(get_session, setup, at(10), camera=setup.camera2)
+    other_camera = add_image(get_session, setup, at(20), camera=setup.camera2)
     add_detection(get_session, setup, other_camera, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
     image_crud.delete(get_session, deleted.id)
@@ -117,7 +117,7 @@ def test_recompute_all_skips_camera_and_day_with_deleted_image(get_session, setu
 
 
 def test_recompute_all_skips_results_without_images(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
     image_crud.delete(get_session, image.id)
@@ -129,7 +129,7 @@ def test_recompute_all_skips_results_without_images(get_session, setup):
 
 
 def test_recompute_all_brings_back_results_of_lower_thresholds(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.9)  # everything is filtered
     assert daily_results(get_session) == {}
@@ -142,11 +142,11 @@ def test_recompute_all_brings_back_results_of_lower_thresholds(get_session, setu
 
 
 def test_recompute_all_includes_missing_and_not_yet_analyzed_images(get_session, setup):
-    missing = add_image(get_session, setup, at(10))
+    missing = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, missing, [(setup.rat, 0.7)])
     compute(get_session)
     image_crud.mark_image_as_missing(get_session, missing.id)
-    pending = add_image(get_session, setup, at(11))
+    pending = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, pending, [(setup.rat, 0.7)])
 
     result = _recompute_all(get_session)
@@ -163,7 +163,7 @@ def test_recompute_all_includes_missing_and_not_yet_analyzed_images(get_session,
 def test_recompute_all_refuses_invalid_threshold_before_any_change(
     get_session, setup, parameter
 ):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
 
@@ -176,9 +176,9 @@ def test_recompute_all_refuses_invalid_threshold_before_any_change(
 def test_recompute_all_skips_camera_and_day_deleted_in_the_meantime(
     get_session, setup, monkeypatch
 ):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
-    other_camera = add_image(get_session, setup, at(10), camera=setup.camera2)
+    other_camera = add_image(get_session, setup, at(20), camera=setup.camera2)
     add_detection(get_session, setup, other_camera, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
 

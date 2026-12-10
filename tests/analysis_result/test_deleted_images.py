@@ -37,9 +37,9 @@ def _row_image_counts(session, day=DAY):
 def _day_with_deleted_image(session, setup):
     """Add and aggregate two images, delete one, and return the image left and a
     detection of it."""
-    deleted = add_image(session, setup, at(10))
+    deleted = add_image(session, setup, at(20))
     add_detection(session, setup, deleted, [(setup.rat, 0.7)])
-    kept = add_image(session, setup, at(11))
+    kept = add_image(session, setup, at(21))
     detection = add_detection(session, setup, kept, [(setup.rat, 0.5)])
     compute(session)
     image_crud.delete(session, deleted.id)
@@ -54,10 +54,10 @@ def _warning_of_camera1(setup):
 
 
 def test_rows_store_analyzed_images_of_their_camera_and_day(get_session, setup):
-    with_rat = add_image(get_session, setup, at(10))
+    with_rat = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, with_rat, [(setup.rat, 0.7)])
-    add_image(get_session, setup, at(11))  # without results, but analyzed
-    other_camera = add_image(get_session, setup, at(10), camera=setup.camera2)
+    add_image(get_session, setup, at(21))  # without results, but analyzed
+    other_camera = add_image(get_session, setup, at(20), camera=setup.camera2)
     add_detection(get_session, setup, other_camera, [(setup.mouse, 0.7)])
 
     compute(get_session)
@@ -66,11 +66,11 @@ def test_rows_store_analyzed_images_of_their_camera_and_day(get_session, setup):
 
 
 def test_late_images_update_image_count_of_all_rows_of_the_camera(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session)
 
-    late = add_image(get_session, setup, at(11))
+    late = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, late, [(setup.mouse, 0.7)])
     compute(get_session)
 
@@ -78,12 +78,12 @@ def test_late_images_update_image_count_of_all_rows_of_the_camera(get_session, s
 
 
 def test_first_row_counts_images_analyzed_without_results(get_session, setup):
-    filtered = add_image(get_session, setup, at(10))
+    filtered = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, filtered, [(setup.rat, 0.1)])
     compute(get_session, clas_threshold=0.5)
     assert _row_image_counts(get_session) == {}
 
-    late = add_image(get_session, setup, at(11))
+    late = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, late, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
 
@@ -91,9 +91,9 @@ def test_first_row_counts_images_analyzed_without_results(get_session, setup):
 
 
 def test_recompute_refused_when_some_images_are_deleted(get_session, setup):
-    deleted = add_image(get_session, setup, at(10))
+    deleted = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, deleted, [(setup.rat, 0.7)])
-    kept = add_image(get_session, setup, at(11))
+    kept = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, kept, [(setup.rat, 0.5)])
     compute(get_session)
     image_crud.delete(get_session, deleted.id)
@@ -107,9 +107,9 @@ def test_recompute_refused_when_some_images_are_deleted(get_session, setup):
 
 
 def test_day_recompute_refused_when_one_camera_has_deleted_images(get_session, setup):
-    deleted = add_image(get_session, setup, at(10))
+    deleted = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, deleted, [(setup.rat, 0.7)])
-    other_camera = add_image(get_session, setup, at(10), camera=setup.camera2)
+    other_camera = add_image(get_session, setup, at(20), camera=setup.camera2)
     add_detection(get_session, setup, other_camera, [(setup.rat, 0.7)])
     compute(get_session)
     image_crud.delete(get_session, deleted.id)
@@ -122,12 +122,12 @@ def test_day_recompute_refused_when_one_camera_has_deleted_images(get_session, s
 def test_late_image_does_not_hide_deleted_images(
     get_session, setup, aggregate_late_image
 ):
-    deleted = add_image(get_session, setup, at(10))
+    deleted = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, deleted, [(setup.rat, 0.7)])
     compute(get_session)
     image_crud.delete(get_session, deleted.id)
 
-    late = add_image(get_session, setup, at(11))
+    late = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, late, [(setup.rat, 0.7)])
     if aggregate_late_image:
         compute(get_session)
@@ -137,10 +137,10 @@ def test_late_image_does_not_hide_deleted_images(
 
 
 def test_recompute_updates_image_count(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session)
-    pending = add_image(get_session, setup, at(11))
+    pending = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, pending, [(setup.rat, 0.7)])
 
     compute(get_session, recompute=True)
@@ -194,7 +194,7 @@ def test_detection_correction_with_deleted_images_returns_warning(get_session, s
 
 
 def test_correction_without_deleted_images_returns_no_warning(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session)
 

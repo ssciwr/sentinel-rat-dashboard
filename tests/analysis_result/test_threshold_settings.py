@@ -76,7 +76,7 @@ def test_thresholds_are_not_part_of_the_unique_key(get_session, setup, column):
 
 
 def test_compute_stores_zero_thresholds(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.9)])
 
     rows = compute(get_session)
@@ -129,7 +129,7 @@ def test_invalid_environment_threshold_is_refused(
     get_session, setup, monkeypatch, env_name, value
 ):
     monkeypatch.setenv(env_name, value)
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
 
     with pytest.raises(ValueError, match=env_name):
         compute(get_session)
@@ -141,7 +141,7 @@ def test_invalid_environment_threshold_is_refused(
 @pytest.mark.parametrize("parameter", ["det_threshold", "clas_threshold"])
 @pytest.mark.parametrize("value", [-0.1, 1.5, float("nan")])
 def test_invalid_given_threshold_is_refused(get_session, setup, parameter, value):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
 
     with pytest.raises(ValueError, match=parameter):
         compute(get_session, **{parameter: value})

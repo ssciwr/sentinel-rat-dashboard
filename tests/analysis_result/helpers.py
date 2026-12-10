@@ -16,7 +16,7 @@ from dashboard.db import (
 )
 from dashboard.db.analysis_result import day_bounds
 
-TZ = "Asia/Colombo"
+TZ = "Europe/Berlin"
 DAY = date(2026, 10, 1)
 BBOX = {"x": 10, "y": 10, "width": 20, "height": 20}
 
