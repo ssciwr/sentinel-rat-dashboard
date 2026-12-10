@@ -49,7 +49,12 @@ def parse_analysis_time(value: str) -> time:
 # default noon, so a day runs from noon to noon of the next date and a whole night
 # falls into one day. The day is named after the date it starts on.
 DAY_START = parse_analysis_time(os.getenv("ANALYSIS_TIME", "12:00"))
-_DAY_START_OFFSET = datetime.combine(date.min, DAY_START) - datetime.min
+_DAY_START_OFFSET = timedelta(
+    hours=DAY_START.hour,
+    minutes=DAY_START.minute,
+    seconds=DAY_START.second,
+    microseconds=DAY_START.microsecond,
+)
 
 
 # confidence of a species set by a user correction
