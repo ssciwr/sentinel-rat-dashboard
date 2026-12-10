@@ -11,8 +11,9 @@ from .helpers import (
     add_image,
     at,
     compute,
-    daily_results,
-    row_thresholds,
+    day_image_counts,
+    day_thresholds,
+    detection_totals,
 )
 
 
@@ -25,7 +26,7 @@ def test_compute_filters_detections_below_threshold(get_session, setup):
 
     compute(get_session, det_threshold=0.5)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (2, 0.9)
     }
 
@@ -38,7 +39,7 @@ def test_compute_filters_classifications_below_threshold(get_session, setup):
 
     compute(get_session, clas_threshold=0.5)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (2, 0.6)
     }  # 0.6 is the average classification confidence
 
@@ -62,7 +63,7 @@ def test_compute_applies_threshold_to_all_models(get_session, setup):
 
     compute(get_session, det_threshold=0.5, clas_threshold=0.5)
 
-    assert daily_results(get_session) == {}
+    assert detection_totals(get_session) == {}
 
 
 def test_compute_uses_thresholds_of_the_environment(get_session, setup, monkeypatch):
@@ -75,12 +76,10 @@ def test_compute_uses_thresholds_of_the_environment(get_session, setup, monkeypa
 
     compute(get_session)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.mouse.id): (1, 0.7)
     }
-    assert row_thresholds(get_session) == {
-        (setup.camera1.id, setup.mouse.id): (0.5, 0.6)
-    }
+    assert day_thresholds(get_session) == {setup.camera1.id: (0.5, 0.6)}
 
 
 def test_compute_marks_image_analyzed_when_all_results_are_filtered(get_session, setup):
@@ -89,6 +88,9 @@ def test_compute_marks_image_analyzed_when_all_results_are_filtered(get_session,
 
     assert compute(get_session, clas_threshold=0.8) == []
 
+    # the day is analyzed, without events
+    assert day_image_counts(get_session) == {setup.camera1.id: 1}
+    assert detection_totals(get_session) == {}
     get_session.refresh(image)
     assert image.analyzed_at is not None
 
@@ -127,7 +129,7 @@ def test_thresholds_do_not_filter_user_corrections(get_session, setup):
 
     compute(get_session, det_threshold=0.8, clas_threshold=0.8)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.mouse.id): (2, 1.0),
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (1, 0.9),
     }
@@ -140,10 +142,12 @@ def test_removed_detection_stays_removed_with_thresholds(get_session, setup):
 
     compute(get_session, det_threshold=0.5, clas_threshold=0.5)
 
-    assert daily_results(get_session) == {}
+    assert detection_totals(get_session) == {}
 
 
-def test_late_images_use_thresholds_of_the_rows_of_their_camera(get_session, setup):
+def test_late_images_use_thresholds_of_the_analysis_day_of_their_camera(
+    get_session, setup
+):
     image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
@@ -156,14 +160,14 @@ def test_late_images_use_thresholds_of_the_rows_of_their_camera(get_session, set
     add_detection(get_session, setup, late, [(setup.mouse, 0.4)])
     compute(get_session, clas_threshold=0.9)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (2, 0.65),
         (setup.camera1.id, setup.det_model.id, setup.mouse.id): (1, 0.6),
     }
-    assert set(row_thresholds(get_session).values()) == {(0.0, 0.5)}
+    assert set(day_thresholds(get_session).values()) == {(0.0, 0.5)}
 
 
-def test_camera_without_rows_of_the_day_uses_current_thresholds(get_session, setup):
+def test_camera_without_analysis_day_uses_current_thresholds(get_session, setup):
     image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
@@ -172,31 +176,32 @@ def test_camera_without_rows_of_the_day_uses_current_thresholds(get_session, set
     add_detection(get_session, setup, other_camera, [(setup.rat, 0.8)])
     compute(get_session, clas_threshold=0.6)
 
-    assert row_thresholds(get_session) == {
-        (setup.camera1.id, setup.rat.id): (0.0, 0.5),
-        (setup.camera2.id, setup.rat.id): (0.0, 0.6),
+    assert day_thresholds(get_session) == {
+        setup.camera1.id: (0.0, 0.5),
+        setup.camera2.id: (0.0, 0.6),
     }
 
 
-def test_recompute_replaces_rows_with_current_thresholds(get_session, setup):
+def test_recompute_replaces_events_with_current_thresholds(get_session, setup):
     image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     add_detection(get_session, setup, image, [(setup.mouse, 0.4)])
     compute(get_session, clas_threshold=0.5)
-    assert set(daily_results(get_session)) == {
+    assert set(detection_totals(get_session)) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id)
     }
 
     compute(get_session, recompute=True, det_threshold=0.1, clas_threshold=0.2)
 
-    assert row_thresholds(get_session) == {
-        (setup.camera1.id, setup.rat.id): (0.1, 0.2),
-        (setup.camera1.id, setup.mouse.id): (0.1, 0.2),
+    assert day_thresholds(get_session) == {setup.camera1.id: (0.1, 0.2)}
+    assert set(detection_totals(get_session)) == {
+        (setup.camera1.id, setup.det_model.id, setup.rat.id),
+        (setup.camera1.id, setup.det_model.id, setup.mouse.id),
     }
 
-    # a higher threshold removes the rows of the species it filters out
+    # a higher threshold removes the events of the species it filters out
     compute(get_session, recompute=True, clas_threshold=0.9)
-    assert daily_results(get_session) == {}
+    assert detection_totals(get_session) == {}
 
 
 def test_recompute_of_a_camera_leaves_other_cameras(get_session, setup):
@@ -207,14 +212,14 @@ def test_recompute_of_a_camera_leaves_other_cameras(get_session, setup):
 
     compute(get_session, recompute=True, camera_id=setup.camera1.id, clas_threshold=0.6)
 
-    assert row_thresholds(get_session) == {
-        (setup.camera1.id, setup.rat.id): (0.0, 0.6),
-        (setup.camera2.id, setup.rat.id): (0.0, 0.5),
+    assert day_thresholds(get_session) == {
+        setup.camera1.id: (0.0, 0.6),
+        setup.camera2.id: (0.0, 0.5),
     }
 
 
 @pytest.mark.parametrize("env_threshold", [None, "0.3"])
-def test_correction_recompute_keeps_thresholds_of_its_rows(
+def test_correction_recompute_keeps_thresholds_of_its_analysis_day(
     get_session, setup, monkeypatch, env_threshold
 ):
     """Also if the dashboard has no or other thresholds in its environment."""
@@ -228,25 +233,27 @@ def test_correction_recompute_keeps_thresholds_of_its_rows(
         monkeypatch.setenv("CLAS_CONF_THRESHOLD", env_threshold)
     add_detection_correction(get_session, setup, image, removed, action="remove")
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (1, 0.8)
     }
-    assert set(row_thresholds(get_session).values()) == {(0.0, 0.5)}
+    assert set(day_thresholds(get_session).values()) == {(0.0, 0.5)}
 
 
-def test_correction_recompute_without_rows_uses_thresholds_of_the_environment(
+def test_correction_recompute_keeps_thresholds_of_a_day_without_events(
     get_session, setup, monkeypatch
 ):
     image = add_image(get_session, setup, at(20))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.9)  # everything is filtered
-    assert daily_results(get_session) == {}
+    assert detection_totals(get_session) == {}
 
     monkeypatch.setenv("CLAS_CONF_THRESHOLD", "0.3")
     add_classification_correction(get_session, setup, setup.mouse, detection)
 
-    assert row_thresholds(get_session) == {
-        (setup.camera1.id, setup.mouse.id): (0.0, 0.3)
+    # the day was analyzed with 0.9, a species set by a user counts anyway
+    assert day_thresholds(get_session) == {setup.camera1.id: (0.0, 0.9)}
+    assert detection_totals(get_session) == {
+        (setup.camera1.id, setup.det_model.id, setup.mouse.id): (1, 1.0)
     }
 
 
@@ -260,4 +267,4 @@ def test_recompute_without_keep_thresholds_uses_thresholds_of_the_environment(
     monkeypatch.setenv("CLAS_CONF_THRESHOLD", "0.3")
     compute(get_session, recompute=True)
 
-    assert row_thresholds(get_session) == {(setup.camera1.id, setup.rat.id): (0.0, 0.3)}
+    assert day_thresholds(get_session) == {setup.camera1.id: (0.0, 0.3)}

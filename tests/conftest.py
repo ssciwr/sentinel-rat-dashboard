@@ -626,7 +626,8 @@ def event_data():
             "duration": timedelta(minutes=3, seconds=55),
             "det_model_id": 1,
             "taxonomy_id": 1,
-            "max_taxo_count": 2,
+            "max_n": 2,
+            "taxonomy_count": 6,
             "avg_confidence": 0.85,
             "image_count": 4,
         },
@@ -637,12 +638,13 @@ def event_data():
             "duration": timedelta(seconds=30),  # a single image
             "det_model_id": 1,
             "taxonomy_id": 1,
-            "max_taxo_count": 1,
+            "max_n": 1,
+            "taxonomy_count": 1,
             "avg_confidence": 0.7,
             "image_count": 1,
         },
         "update": {
-            "max_taxo_count": 3,
+            "max_n": 3,
             "avg_confidence": 0.9,
         },
     }

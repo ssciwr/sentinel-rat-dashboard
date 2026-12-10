@@ -99,7 +99,8 @@ def test_deleting_an_event_clears_the_link_of_its_day(
     "changes",
     [
         {"end_time_before_start": True},
-        {"max_taxo_count": 0},
+        {"max_n": 0},
+        {"taxonomy_count": 1},  # fewer than max_n
         {"image_count": 0},
         {"analysis_day_id": None},
     ],

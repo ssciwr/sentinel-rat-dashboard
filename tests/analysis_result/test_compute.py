@@ -25,7 +25,7 @@ from .helpers import (
     add_image,
     at,
     compute,
-    daily_results,
+    detection_totals,
 )
 
 
@@ -99,13 +99,18 @@ def test_compute_counts_top_classification_per_camera_and_taxonomy(get_session, 
 
     rows = compute(get_session)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (2, 0.8),
         (setup.camera2.id, setup.det_model.id, setup.mouse.id): (1, 0.8),
     }
-    start, end = day_bounds(DAY, TZ)
-    assert all(row.start_time == start and row.end_time == end for row in rows)
-    assert len(rows) == 2
+    start, _ = day_bounds(DAY, TZ)
+    assert [
+        (row.analysis_day.camera_id, row.analysis_day.start_time, row.taxonomy_id)
+        for row in rows
+    ] == [
+        (setup.camera1.id, start, setup.rat.id),
+        (setup.camera2.id, start, setup.mouse.id),
+    ]
     assert image_crud.get_images_to_move(get_session) == [image1, image2]
 
 
@@ -119,7 +124,7 @@ def test_compute_uses_only_images_from_noon_to_noon(get_session, setup):
 
     compute(get_session)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (4, 0.5)
     }
     assert len(image_crud.get_images_to_move(get_session)) == 4
@@ -136,7 +141,7 @@ def test_compute_takes_most_confident_classification_across_models(get_session, 
 
     compute(get_session)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.mouse.id): (1, 0.7)
     }
 
@@ -161,14 +166,14 @@ def test_compute_counts_each_detection_model_separately(get_session, setup):
 
     compute(get_session)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (1, 0.6),
         (setup.camera1.id, setup.det_model2.id, setup.rat.id): (1, 0.8),
         (setup.camera1.id, setup.det_model2.id, setup.mouse.id): (1, 1.0),
     }
 
 
-def test_compute_merges_late_images_into_existing_rows(get_session, setup):
+def test_compute_merges_late_images_into_stored_events(get_session, setup):
     image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.9)])
     compute(get_session)
@@ -180,7 +185,7 @@ def test_compute_merges_late_images_into_existing_rows(get_session, setup):
     # nothing left to aggregate, so running again changes nothing
     compute(get_session)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (2, 0.7),
         (setup.camera1.id, setup.det_model.id, setup.mouse.id): (1, 0.4),
     }
@@ -216,7 +221,7 @@ def test_compute_applies_latest_detection_correction(get_session, setup):
 
     compute(get_session)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (1, 0.5)
     }
 
@@ -243,7 +248,7 @@ def test_compute_applies_latest_classification_correction(get_session, setup):
     compute(get_session)
 
     # a species set by a user counts with full confidence
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.mouse.id): (1, 1.0)
     }
 
@@ -263,7 +268,7 @@ def test_compute_counts_detections_added_by_users(get_session, setup):
 
     compute(get_session)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (1, 1.0)
     }
 
@@ -307,6 +312,6 @@ def test_aggregations_of_the_same_day_wait_for_each_other(
 
     assert finished.is_set()
     # the second aggregation saw the image as aggregated and didn't count it again
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (1, 0.6)
     }
