@@ -1,6 +1,6 @@
 # tests/conftest.py
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import create_engine, func, select, text
@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from testcontainers.community.postgres import PostgresContainer
 
 from dashboard.db import (
+    analysis_day_crud,
     app_user_crud,
     camera_crud,
     classification_correction_crud,
@@ -15,6 +16,7 @@ from dashboard.db import (
     daily_analysis_result_crud,
     detection_correction_crud,
     detection_crud,
+    event_crud,
     image_crud,
     ml_model_crud,
     taxonomy_crud,
@@ -100,7 +102,9 @@ def clean_db(get_session):
                 app_user,
                 detection_correction,
                 classification_correction,
-                daily_analysis_result
+                analysis_day,
+                daily_analysis_result,
+                event
             RESTART IDENTITY CASCADE;
             ALTER SEQUENCE new_detection_id_seq RESTART WITH 1;
             ALTER SEQUENCE new_classification_id_seq RESTART WITH 1;
@@ -547,35 +551,99 @@ def created_multi_classification_corrections(
 
 
 @pytest.fixture
-def daily_analysis_result_data():
+def analysis_day_data():
     return {
         "create": {
             "camera_id": 1,
-            "start_time": datetime(2024, 1, 1, 0, 0, 0, tzinfo=UTC),
-            "end_time": datetime(2024, 1, 2, 0, 0, 0, tzinfo=UTC),
-            "det_model_id": 1,
-            "taxonomy_count": 10,
-            "avg_confidence": 0.85,
-            "taxonomy_id": 1,
+            "start_time": datetime(2024, 1, 1, 11, 0, 0, tzinfo=UTC),
             "det_threshold": 0.5,
             "clas_threshold": 0.6,
             "image_count": 20,
         },
         "create_another": {
             "camera_id": 1,
-            "start_time": datetime(2024, 1, 2, 0, 0, 0, tzinfo=UTC),
-            "end_time": datetime(2024, 1, 3, 0, 0, 0, tzinfo=UTC),
-            "det_model_id": 1,
-            "taxonomy_count": 15,
-            "avg_confidence": 0.80,
-            "taxonomy_id": 2,
+            "start_time": datetime(2024, 1, 2, 11, 0, 0, tzinfo=UTC),
             "det_threshold": 0.0,
             "clas_threshold": 0.0,
-            "image_count": 30,
+            "image_count": 0,  # analyzed, but no images
         },
         "update": {
-            "taxonomy_count": 20,
-            "avg_confidence": 0.90,
+            "image_count": 25,
+        },
+    }
+
+
+@pytest.fixture
+def created_analysis_day(get_session, analysis_day_data, created_camera):
+    def _create_analysis_day():
+        created_camera()  # the camera of the day
+        return analysis_day_crud.add(get_session, **analysis_day_data["create"])
+
+    return _create_analysis_day
+
+
+@pytest.fixture
+def created_multi_analysis_days(get_session, analysis_day_data, created_analysis_day):
+    def _create_analysis_days():
+        created_analysis_day()
+        analysis_day_crud.add(get_session, **analysis_day_data["create_another"])
+        return analysis_day_crud.select(get_session)
+
+    return _create_analysis_days
+
+
+@pytest.fixture
+def daily_analysis_result_data():
+    return {
+        "create": {
+            "analysis_day_id": 1,
+            "det_model_id": 1,
+            "taxonomy_id": 1,
+            "event_count": 3,
+            "total_event_duration": timedelta(minutes=42),
+        },
+        "create_another": {
+            "analysis_day_id": 1,  # the same day, another species
+            "det_model_id": 1,
+            "taxonomy_id": 2,
+            "event_count": 1,
+            "total_event_duration": timedelta(seconds=30),
+        },
+        "update": {
+            "event_count": 4,
+            "total_event_duration": timedelta(minutes=50),
+        },
+    }
+
+
+@pytest.fixture
+def event_data():
+    return {
+        "create": {
+            "analysis_day_id": 1,
+            "start_time": datetime(2024, 1, 1, 20, 0, 5, tzinfo=UTC),
+            "end_time": datetime(2024, 1, 1, 20, 4, 0, tzinfo=UTC),
+            "duration": timedelta(minutes=3, seconds=55),
+            "det_model_id": 1,
+            "taxonomy_id": 1,
+            "max_taxo_count": 2,
+            "avg_confidence": 0.85,
+            "image_count": 4,
+        },
+        "create_another": {
+            "analysis_day_id": 1,
+            "start_time": datetime(2024, 1, 1, 23, 50, 10, tzinfo=UTC),
+            "end_time": datetime(2024, 1, 1, 23, 50, 10, tzinfo=UTC),
+            "duration": timedelta(seconds=30),  # a single image
+            "det_model_id": 1,
+            "taxonomy_id": 1,
+            "max_taxo_count": 1,
+            "avg_confidence": 0.7,
+            "image_count": 1,
+        },
+        "update": {
+            "max_taxo_count": 3,
+            "avg_confidence": 0.9,
         },
     }
 
@@ -584,12 +652,12 @@ def daily_analysis_result_data():
 def created_daily_analysis_result(
     get_session,
     daily_analysis_result_data,
-    created_camera,
+    created_analysis_day,
     created_ml_model,
     created_multi_taxonomies,
 ):
     def _create_daily_analysis_result():
-        created_camera()  # Ensure a camera exists before creating a daily analysis result
+        created_analysis_day()  # the analyzed day (and its camera) of the result
         created_ml_model()  # Ensure a detection model exists before creating a daily analysis result
         created_multi_taxonomies()  # Ensure taxonomies exist before creating a daily analysis result
         return daily_analysis_result_crud.add(
@@ -611,3 +679,22 @@ def created_multi_daily_analysis_results(
         return daily_analysis_result_crud.select(get_session)
 
     return _create_daily_analysis_results
+
+
+@pytest.fixture
+def created_event(get_session, event_data, created_daily_analysis_result):
+    def _create_event():
+        created_daily_analysis_result()  # the day the event belongs to
+        return event_crud.add(get_session, **event_data["create"])
+
+    return _create_event
+
+
+@pytest.fixture
+def created_multi_events(get_session, event_data, created_event):
+    def _create_events():
+        created_event()
+        event_crud.add(get_session, **event_data["create_another"])
+        return event_crud.select(get_session)
+
+    return _create_events

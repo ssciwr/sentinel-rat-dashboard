@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from geoalchemy2 import Geometry
 from sqlalchemy import (
     Boolean,
@@ -7,6 +9,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    Interval,
     Sequence,
     String,
     Text,
@@ -19,6 +22,14 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
 OWNED_RELATIONSHIP_CASCADE = "all, delete-orphan"
+
+# an event belongs to the daily_analysis_result row of its analysis day, detection
+# model and species
+EVENTS_OF_RESULT = (
+    "and_(DailyAnalysisResult.analysis_day_id == Event.analysis_day_id, "
+    "DailyAnalysisResult.det_model_id == Event.det_model_id, "
+    "DailyAnalysisResult.taxonomy_id == Event.taxonomy_id)"
+)
 
 
 class Camera(Base):
@@ -53,9 +64,9 @@ class Camera(Base):
         "ImageCapture", back_populates="camera", cascade=OWNED_RELATIONSHIP_CASCADE
     )
 
-    # relationship to DailyAnalysisResult
-    daily_analysis_results = relationship(
-        "DailyAnalysisResult",
+    # relationship to AnalysisDay, whose results and events are deleted with it
+    analysis_days = relationship(
+        "AnalysisDay",
         back_populates="camera",
         cascade=OWNED_RELATIONSHIP_CASCADE,
     )
@@ -188,6 +199,13 @@ class MLModel(Base):
         cascade=OWNED_RELATIONSHIP_CASCADE,
     )
 
+    # relationship to Event
+    events = relationship(
+        "Event",
+        back_populates="ml_model",
+        cascade=OWNED_RELATIONSHIP_CASCADE,
+    )
+
 
 class ObjectDetection(Base):
     """ObjectDetection table"""
@@ -279,6 +297,13 @@ class Taxonomy(Base):
     # relationship to DailyAnalysisResult
     daily_analysis_results = relationship(
         "DailyAnalysisResult",
+        back_populates="taxonomy",
+        cascade=OWNED_RELATIONSHIP_CASCADE,
+    )
+
+    # relationship to Event
+    events = relationship(
+        "Event",
         back_populates="taxonomy",
         cascade=OWNED_RELATIONSHIP_CASCADE,
     )
@@ -570,20 +595,82 @@ class ClassificationCorrection(Base):
     )
 
 
-class DailyAnalysisResult(Base):
-    """DailyAnalysisResult table"""
+class AnalysisDay(Base):
+    """A day of a camera that has been analyzed.
 
-    __tablename__ = "daily_analysis_result"
+    A day runs from ANALYSIS_TIME on its date to ANALYSIS_TIME on the next date (see
+    day_bounds in analysis_result.py). A species without a row in
+    daily_analysis_result for an analyzed day had no events on it; a day without a
+    row here has not been analyzed yet."""
+
+    __tablename__ = "analysis_day"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     camera_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("camera.id"), nullable=False, index=True
     )
+    # start of the day; the day ends at the start of the next one
     start_time: Mapped[DateTime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )
-    end_time: Mapped[DateTime] = mapped_column(
-        DateTime(timezone=True), nullable=False, index=True
+    # confidence thresholds the day was analyzed with, 0.0 keeps all results; images
+    # that arrive late are analyzed with the same ones
+    det_threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    clas_threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    # number of analyzed images of the camera and day, including those without results;
+    # fewer images in image_capture means some were deleted, so the day can't be rebuilt
+    image_count: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("camera_id", "start_time", name="uq_analysis_day"),
+        CheckConstraint("image_count >= 0", name="ck_analysis_day_image_count"),
+        CheckConstraint(
+            "det_threshold BETWEEN 0 AND 1",
+            name="ck_analysis_day_det_threshold_range",
+        ),
+        CheckConstraint(
+            "clas_threshold BETWEEN 0 AND 1",
+            name="ck_analysis_day_clas_threshold_range",
+        ),
+    )
+
+    # relationship to Camera
+    camera = relationship(
+        "Camera", back_populates="analysis_days", foreign_keys=[camera_id]
+    )
+
+    # the results and events of the day, deleted with this row
+    daily_analysis_results = relationship(
+        "DailyAnalysisResult",
+        back_populates="analysis_day",
+        cascade=OWNED_RELATIONSHIP_CASCADE,
+        passive_deletes=True,
+    )
+    events = relationship(
+        "Event",
+        back_populates="analysis_day",
+        cascade=OWNED_RELATIONSHIP_CASCADE,
+        passive_deletes=True,
+    )
+
+
+class DailyAnalysisResult(Base):
+    """Events of one species per analyzed day (camera and day) and detection model,
+    summarized.
+
+    The camera, start of the day and thresholds are those of its analysis_day row.
+    The events it summarizes are the rows in `event` of the same analysis day,
+    detection model and species."""
+
+    __tablename__ = "daily_analysis_result"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # the analyzed day (camera, start of the day, thresholds) of this row
+    analysis_day_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("analysis_day.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     # detection model whose detections are counted; counts of different detection
     # models must not be summed, since the same animal is counted once per model
@@ -593,40 +680,47 @@ class DailyAnalysisResult(Base):
     taxonomy_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("taxonomy.id"), nullable=False, index=True
     )
-    taxonomy_count: Mapped[int] = mapped_column(
-        Integer, nullable=False
-    )  # Total number of detected taxonomy instances in this period
-    avg_confidence: Mapped[float] = mapped_column(
-        Float, nullable=False
-    )  # Average confidence of detections in this period
-    # confidence thresholds this row was computed with, 0.0 keeps all results
-    det_threshold: Mapped[float] = mapped_column(Float, nullable=False)
-    clas_threshold: Mapped[float] = mapped_column(Float, nullable=False)
-    # number of analyzed images of the camera and day, including those without results;
-    # fewer images in image_capture means some were deleted, so counts can't be rebuilt
-    image_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    # number of events of the day, i.e. rows in `event` of the same analysis day,
+    # detection model and species
+    event_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    # sum of the durations of the events of the day
+    total_event_duration: Mapped[timedelta] = mapped_column(Interval, nullable=False)
+    # event with the longest duration, and event with the highest MaxN
+    most_active_event_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey(
+            "event.id",
+            name="fk_daily_analysis_most_active_event",
+            ondelete="SET NULL",
+        ),
+        nullable=True,
+    )
+    most_busy_event_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey(
+            "event.id",
+            name="fk_daily_analysis_most_busy_event",
+            ondelete="SET NULL",
+        ),
+        nullable=True,
+    )
 
     __table_args__ = (
         UniqueConstraint(
-            "camera_id",
-            "start_time",
+            "analysis_day_id",
             "det_model_id",
             "taxonomy_id",
             name="uq_daily_analysis",
         ),
-        CheckConstraint(
-            "det_threshold BETWEEN 0 AND 1",
-            name="ck_daily_analysis_det_threshold_range",
-        ),
-        CheckConstraint(
-            "clas_threshold BETWEEN 0 AND 1",
-            name="ck_daily_analysis_clas_threshold_range",
-        ),
+        # a day without events has no row
+        CheckConstraint("event_count >= 1", name="ck_daily_analysis_event_count"),
     )
 
-    # relationship to Camera
-    camera = relationship(
-        "Camera", back_populates="daily_analysis_results", foreign_keys=[camera_id]
+    # relationship to AnalysisDay
+    analysis_day = relationship(
+        "AnalysisDay",
+        back_populates="daily_analysis_results",
+        foreign_keys=[analysis_day_id],
     )
 
     # relationship to Taxonomy
@@ -637,4 +731,95 @@ class DailyAnalysisResult(Base):
     # relationship to MLModel
     ml_model = relationship(
         "MLModel", back_populates="daily_analysis_results", foreign_keys=[det_model_id]
+    )
+
+    # the events summarized by this row: those of the same analysis day, detection
+    # model and species; read only, the events belong to (and are deleted with) the
+    # analysis day
+    events = relationship(
+        "Event",
+        primaryjoin=EVENTS_OF_RESULT,
+        foreign_keys="[Event.analysis_day_id, Event.det_model_id, Event.taxonomy_id]",
+        order_by="Event.start_time",
+        viewonly=True,
+    )
+
+    most_active_event = relationship("Event", foreign_keys=[most_active_event_id])
+    most_busy_event = relationship("Event", foreign_keys=[most_busy_event_id])
+
+
+class Event(Base):
+    """An event: images of one species from one camera, with no gap longer than
+    EVENT_GAP between two of them, as seen by one detection model.
+
+    The camera and thresholds are those of its analysis_day row."""
+
+    __tablename__ = "event"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # the analyzed day (camera, thresholds) the event belongs to: the day it starts in
+    analysis_day_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("analysis_day.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    # capture times of the first and the last image of the event
+    start_time: Mapped[DateTime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    end_time: Mapped[DateTime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    # end_time - start_time, or SINGLE_IMAGE_EVENT_LENGTH for an event of one image
+    duration: Mapped[timedelta] = mapped_column(Interval, nullable=False)
+    det_model_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("ml_model.id"), nullable=False, index=True
+    )
+    taxonomy_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("taxonomy.id"), nullable=False, index=True
+    )
+    # MaxN: the highest number of animals of the species in a single image of the
+    # event, so that an animal seen in several images counts once
+    max_taxo_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    # average confidence of the detections of the species in the event
+    avg_confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    # number of images in the event
+    image_count: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "analysis_day_id",
+            "start_time",
+            "det_model_id",
+            "taxonomy_id",
+            name="uq_event",
+        ),
+        CheckConstraint("end_time >= start_time", name="ck_event_time_order"),
+        CheckConstraint("max_taxo_count >= 1", name="ck_event_max_taxo_count"),
+        CheckConstraint("image_count >= 1", name="ck_event_image_count"),
+    )
+
+    # the row in daily_analysis_result that summarizes this event; read only
+    daily_analysis_result = relationship(
+        "DailyAnalysisResult",
+        primaryjoin=EVENTS_OF_RESULT,
+        foreign_keys="[Event.analysis_day_id, Event.det_model_id, Event.taxonomy_id]",
+        uselist=False,
+        viewonly=True,
+    )
+
+    # relationship to AnalysisDay
+    analysis_day = relationship(
+        "AnalysisDay", back_populates="events", foreign_keys=[analysis_day_id]
+    )
+
+    # relationship to Taxonomy
+    taxonomy = relationship(
+        "Taxonomy", back_populates="events", foreign_keys=[taxonomy_id]
+    )
+
+    # relationship to MLModel
+    ml_model = relationship(
+        "MLModel", back_populates="events", foreign_keys=[det_model_id]
     )

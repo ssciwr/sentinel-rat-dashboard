@@ -66,6 +66,8 @@ Methods implemented in the CRUD classes are summarized in the following table:
 | DetectionCorrectionCRUD | ✓ | . | . | . | ✓ | ✓ |  |
 | ClassificationCorrectionCRUD | ✓ | . | . | . | ✓ | ✓ |  |
 | DailyAnalysisResultCRUD | . | . | . | . | . | . | `compute_daily_results`,<br> `pending_days`,<br> `recompute_for_image`,<br> `recompute_all`,<br> `commit_with_recompute` |
+| AnalysisDayCRUD | . | . | . | . | . | . |  |
+| EventCRUD | . | . | . | . | . | . |  |
 
 
 
