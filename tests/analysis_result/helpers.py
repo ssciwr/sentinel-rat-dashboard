@@ -1,5 +1,6 @@
 """Helpers to set up images and read results in the tests of the daily analysis."""
 
+from collections import defaultdict
 from datetime import date, datetime, time
 from itertools import count
 from zoneinfo import ZoneInfo
@@ -7,16 +8,18 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from dashboard.db import (
+    analysis_day_crud,
     classification_correction_crud,
     classification_crud,
     daily_analysis_result_crud,
     detection_correction_crud,
     detection_crud,
+    event_crud,
     image_crud,
 )
 from dashboard.db.analysis_result import day_bounds
 
-TZ = "Asia/Colombo"
+TZ = "Europe/Berlin"
 DAY = date(2026, 10, 1)
 BBOX = {"x": 10, "y": 10, "width": 20, "height": 20}
 
@@ -87,26 +90,95 @@ def add_classification_correction(session, setup, taxonomy, detection, **kwargs)
     return classification_correction_crud.add(session, **(defaults | kwargs))
 
 
-def daily_results(session, day=DAY):
-    """{(camera_id, det_model_id, taxonomy_id): (count, avg_confidence)} of a day."""
+def _analysis_days(session, day=DAY):
     start, _ = day_bounds(day, TZ)
+    return analysis_day_crud.get_by_start(session, start)
+
+
+def _events(session, day=DAY):
+    return [
+        event
+        for analysis_day in _analysis_days(session, day)
+        for event in event_crud.get_by_analysis_day(session, analysis_day.id)
+    ]
+
+
+def detection_totals(session, day=DAY):
+    """{(camera_id, det_model_id, taxonomy_id): (number of detections, average
+    confidence)} over all events of a day."""
+    totals = defaultdict(lambda: [0, 0.0])
+    for event in _events(session, day):
+        total = totals[
+            (event.analysis_day.camera_id, event.det_model_id, event.taxonomy_id)
+        ]
+        total[0] += event.taxonomy_count
+        total[1] += event.avg_confidence * event.taxonomy_count
     return {
-        (row.camera_id, row.det_model_id, row.taxonomy_id): (
-            row.taxonomy_count,
-            pytest.approx(row.avg_confidence),
+        key: (count, pytest.approx(confidence_sum / count))
+        for key, (count, confidence_sum) in totals.items()
+    }
+
+
+def day_events(session, day=DAY, camera=None):
+    """[(det_model_id, taxonomy_id, start_time, end_time, duration, image_count,
+    taxonomy_count, max_n, avg_confidence)] of the events of a day (of a
+    camera, if given), ordered by detection model, species and start time."""
+    return [
+        (
+            event.det_model_id,
+            event.taxonomy_id,
+            event.start_time,
+            event.end_time,
+            event.duration,
+            event.image_count,
+            event.taxonomy_count,
+            event.max_n,
+            pytest.approx(event.avg_confidence),
         )
-        for row in daily_analysis_result_crud.filter(session, start_time=start)
+        for event in _events(session, day)
+        if camera is None or event.analysis_day.camera_id == camera.id
+    ]
+
+
+def day_summaries(session, day=DAY):
+    """{(camera_id, det_model_id, taxonomy_id): (event_count, total_event_duration,
+    start of the most active event, start of the most busy event)} of a day."""
+    return {
+        (
+            analysis_day.camera_id,
+            result.det_model_id,
+            result.taxonomy_id,
+        ): (
+            result.event_count,
+            result.total_event_duration,
+            result.most_active_event.start_time,
+            result.most_busy_event.start_time,
+        )
+        for analysis_day in _analysis_days(session, day)
+        for result in daily_analysis_result_crud.filter(
+            session, analysis_day_id=analysis_day.id
+        )
+    }
+
+
+def day_thresholds(session, day=DAY):
+    """{camera_id: (det_threshold, clas_threshold)} of the analysis days of a day."""
+    return {
+        analysis_day.camera_id: (
+            analysis_day.det_threshold,
+            analysis_day.clas_threshold,
+        )
+        for analysis_day in _analysis_days(session, day)
+    }
+
+
+def day_image_counts(session, day=DAY):
+    """{camera_id: image_count} of the analysis days of a day."""
+    return {
+        analysis_day.camera_id: analysis_day.image_count
+        for analysis_day in _analysis_days(session, day)
     }
 
 
 def compute(session, day=DAY, **kwargs):
     return daily_analysis_result_crud.compute_daily_results(session, day, TZ, **kwargs)
-
-
-def row_thresholds(session, day=DAY):
-    """{(camera_id, taxonomy_id): (det_threshold, clas_threshold)} of a day."""
-    start, _ = day_bounds(day, TZ)
-    return {
-        (row.camera_id, row.taxonomy_id): (row.det_threshold, row.clas_threshold)
-        for row in daily_analysis_result_crud.filter(session, start_time=start)
-    }

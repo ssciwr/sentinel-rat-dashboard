@@ -1,4 +1,5 @@
-"""CRUD helpers for the daily_analysis_result table"""
+"""CRUD helpers for the daily_analysis_result table, and the daily analysis that
+fills it together with the analysis_day and event tables"""
 
 import os
 from collections import Counter, defaultdict
@@ -8,23 +9,58 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import Interval, func, literal, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from dashboard.db.crud import CRUDBase
 
 from . import utils
+from .analysis_day import analysis_day_crud
 from .data_model import (
+    AnalysisDay,
     ClassificationCorrection,
     DailyAnalysisResult,
     DetectionCorrection,
+    Event,
     ImageCapture,
     ObjectDetection,
     SpeciesClassification,
 )
+from .event import EventPart, event_crud, merge_into_events
 
 # timezone in which a day starts and ends, i.e. the timezone of the cameras
-ANALYSIS_TZ = os.getenv("ANALYSIS_TZ", "Asia/Colombo")
+ANALYSIS_TZ = os.getenv("ANALYSIS_TZ", "Europe/Berlin")
+
+
+def parse_analysis_time(value: str) -> time:
+    """Parse a local time of day like "12:00" for ANALYSIS_TIME.
+    Raises ValueError if it is not a time without timezone."""
+
+    try:
+        day_start = time.fromisoformat(value.strip())
+    except ValueError as exc:
+        raise ValueError(
+            f"ANALYSIS_TIME must be a time like 12:00, got {value!r}"
+        ) from exc
+    if day_start.tzinfo is not None:
+        raise ValueError(
+            f"ANALYSIS_TIME must not have a timezone (see ANALYSIS_TZ), got {value!r}"
+        )
+    return day_start
+
+
+# local time (in ANALYSIS_TZ) at which the daily analysis runs, which is also when an
+# analysis day starts and ends: each run covers the day since the previous run. By
+# default noon, so a day runs from noon to noon of the next date and a whole night
+# falls into one day. The day is named after the date it starts on.
+DAY_START = parse_analysis_time(os.getenv("ANALYSIS_TIME", "12:00"))
+_DAY_START_OFFSET = timedelta(
+    hours=DAY_START.hour,
+    minutes=DAY_START.minute,
+    seconds=DAY_START.second,
+    microseconds=DAY_START.microsecond,
+)
+
 
 # confidence of a species set by a user correction
 CORRECTED_CONFIDENCE = 1.0
@@ -79,13 +115,31 @@ def _zone(tz: str | ZoneInfo | None) -> ZoneInfo:
 def day_bounds(
     day: date, tz: str | ZoneInfo | None = None
 ) -> tuple[datetime, datetime]:
-    """Return the start (inclusive) and end (exclusive) of a day in a timezone.
+    """Return the start (inclusive) and end (exclusive) of a day in a timezone:
+    from DAY_START on the day to DAY_START on the next date.
     tz defaults to ANALYSIS_TZ."""
 
     zone = _zone(tz)
-    start = datetime.combine(day, time.min, tzinfo=zone)
-    end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=zone)
+    start = datetime.combine(day, DAY_START, tzinfo=zone)
+    end = datetime.combine(day + timedelta(days=1), DAY_START, tzinfo=zone)
     return start, end
+
+
+def day_of(moment: datetime, tz: str | ZoneInfo | None = None) -> date:
+    """Return the day (see day_bounds) that a moment falls into.
+    tz defaults to ANALYSIS_TZ."""
+
+    # shift the local wall time, so that DAY_START becomes midnight
+    return (moment.astimezone(_zone(tz)) - _DAY_START_OFFSET).date()
+
+
+def _sql_day_of(column, zone: ZoneInfo):
+    """SQL expression of day_of for a timestamptz column."""
+
+    # timezone() gives the local wall time, as in day_of
+    return func.date(
+        func.timezone(zone.key, column) - literal(_DAY_START_OFFSET, Interval())
+    )
 
 
 def _checked_threshold(name: str, threshold: float) -> float:
@@ -233,80 +287,89 @@ def _image_species(
 
 def _refuse_deleted_images(
     day: date,
-    existing_rows: list[DailyAnalysisResult],
+    analysis_days: dict[int, AnalysisDay],
     analyzed_counts: dict[int, int],
 ) -> None:
-    """Raise DeletedImagesError if a camera has fewer analyzed images than its rows
-    were computed from, since rebuilding them would lose the results of the others."""
+    """Raise DeletedImagesError if a camera has fewer analyzed images than its
+    analysis day was computed from, since rebuilding it would lose the results of the
+    others."""
 
-    for camera, stored_count in _stored_counts(existing_rows).items():
+    for camera, analysis_day in analysis_days.items():
         analyzed_count = analyzed_counts.get(camera, 0)
-        if analyzed_count < stored_count:
-            raise DeletedImagesError(day, camera, stored_count, analyzed_count)
-
-
-def _stored_counts(existing_rows: list[DailyAnalysisResult]) -> dict[int, int]:
-    return {row.camera_id: row.image_count for row in existing_rows}
+        if analyzed_count < analysis_day.image_count:
+            raise DeletedImagesError(
+                day, camera, analysis_day.image_count, analyzed_count
+            )
 
 
 def _image_counts(
     images: list[ImageCapture],
-    existing_rows: list[DailyAnalysisResult],
+    analysis_days: dict[int, AnalysisDay],
     analyzed_counts: dict[int, int],
     recompute: bool,
 ) -> dict[int, int]:
     """Return the number of analyzed images per camera after this aggregation."""
 
-    stored_counts = _stored_counts(existing_rows)
     new_counts = Counter(
         image.camera_id for image in images if image.analyzed_at is None
     )
 
     image_counts = {}
-    for camera in {*stored_counts, *analyzed_counts, *new_counts}:
+    for camera in {*analysis_days, *analyzed_counts, *new_counts}:
         if recompute:
             # a rebuild recounts everything, deletions were refused before
             already_counted = analyzed_counts.get(camera, 0)
-        elif camera in stored_counts:
+        elif camera in analysis_days:
             # keep counting from the stored number, so that deletions stay detectable
-            already_counted = stored_counts[camera]
+            already_counted = analysis_days[camera].image_count
         else:
-            # no rows yet, e.g. all earlier results of the camera were filtered out
+            # not analyzed yet, e.g. a database from before analysis_day existed
             already_counted = analyzed_counts.get(camera, 0)
         image_counts[camera] = already_counted + new_counts[camera]
     return image_counts
 
 
-def _species_totals(
+# (det_model_id, taxonomy_id) -> parts of events of one camera and day
+type _Parts = defaultdict[tuple[int, int], list[EventPart]]
+
+
+def _image_parts(
     images: list[ImageCapture],
     thresholds_of_camera: Callable[[int], tuple[float, float]],
-) -> dict[tuple[int, int, int], list[float]]:
-    """Return [count, sum of confidences] of the species in the images,
-    per (camera_id, det_model_id, taxonomy_id)."""
+) -> defaultdict[int, _Parts]:
+    """Return the parts of events in the images, per camera: one part per image,
+    detection model and species, with the confidences of its detections."""
 
-    totals: defaultdict[tuple[int, int, int], list[float]] = defaultdict(
-        lambda: [0, 0.0]
-    )
+    parts: defaultdict[int, _Parts] = defaultdict(lambda: defaultdict(list))
     for image in images:
+        confidences: defaultdict[tuple[int, int], list[float]] = defaultdict(list)
         for det_model_id, taxonomy_id, confidence in _image_species(
             image, *thresholds_of_camera(image.camera_id)
         ):
-            total = totals[(image.camera_id, det_model_id, taxonomy_id)]
-            total[0] += 1
-            total[1] += confidence
-    return totals
+            confidences[(det_model_id, taxonomy_id)].append(confidence)
+        for key, values in confidences.items():
+            parts[image.camera_id][key].append(
+                EventPart.of_image(image.captured_at, values)
+            )
+    return parts
 
 
-def _merge_into_row(
-    row: DailyAnalysisResult, count: int, confidence_sum: float
-) -> None:
-    """Add the counts of late images to an existing row."""
+def _summary(
+    analysis_day_id: int, det_model_id: int, taxonomy_id: int, events: list[Event]
+) -> DailyAnalysisResult:
+    """Return the daily_analysis_result row of the events (oldest first) of one
+    analysis day, detection model and species. Ties of the most active and the most
+    busy event go to the earliest one."""
 
-    merged_count = row.taxonomy_count + count
-    row.avg_confidence = (
-        row.avg_confidence * row.taxonomy_count + confidence_sum
-    ) / merged_count
-    row.taxonomy_count = merged_count
+    return DailyAnalysisResult(
+        analysis_day_id=analysis_day_id,
+        det_model_id=det_model_id,
+        taxonomy_id=taxonomy_id,
+        event_count=len(events),
+        total_event_duration=sum((event.duration for event in events), timedelta()),
+        most_active_event=max(events, key=lambda event: event.duration),
+        most_busy_event=max(events, key=lambda event: event.max_n),
+    )
 
 
 def _mark_as_analyzed(images: list[ImageCapture]) -> None:
@@ -338,26 +401,32 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
         det_threshold: float | None = None,
         clas_threshold: float | None = None,
     ) -> list[DailyAnalysisResult]:
-        """Aggregate the detections of the images captured on a day into
-        daily_analysis_result, one row per camera, detection model and taxonomy,
-        and mark the images as analyzed (set analyzed_at).
+        """Group the detections of the images captured on a day into events and mark
+        the images as analyzed (set analyzed_at).
 
-        The day runs from midnight to midnight in tz (defaults to ANALYSIS_TZ).
+        Per camera with images, it writes an analysis_day row (thresholds and number
+        of analyzed images), an event row per event of a detection model and species,
+        and a daily_analysis_result row per detection model and species with events.
+        An event is a run of images with the species, with no gap longer than
+        EVENT_GAP between two of them. Events are cut at the end of the day.
+
+        The day runs from DAY_START (ANALYSIS_TIME, by default noon) on `day`
+        to DAY_START on the next date in tz (defaults to ANALYSIS_TZ), see day_bounds.
         User corrections override the model results; per item, the latest one wins.
 
-        Model results below a confidence threshold are left out, and each row stores
-        the thresholds it was computed with.
+        Model results below a confidence threshold are left out, and each analysis day
+        stores the thresholds it was computed with.
 
         By default, only images not aggregated yet (analyzed_at is NULL) are used,
-        and their counts are merged into the existing rows of the day. Images of a
-        camera that already has rows of the day use the thresholds of those rows,
-        so that the thresholds stored in a row stay true for all of its counts.
-        With recompute=True, all images of the day are used and the rows of the day
+        and they are merged into the stored events of the day, which can join
+        events. Images of a camera that already has an analysis day use its
+        thresholds, so that the stored thresholds stay true for all of its events.
+        With recompute=True, all images of the day are used and the events of the day
         are rebuilt with the thresholds of this call, also from images moved out of the
         watch folder, as their results stay in the database. Raises DeletedImagesError
         if some analyzed images were deleted, since their results would be lost.
-        With keep_thresholds=True as well, a camera that has rows of the day keeps
-        the thresholds of those rows, e.g. when a user correction rebuilds them.
+        With keep_thresholds=True as well, a camera that has an analysis day keeps its
+        thresholds, e.g. when a user correction rebuilds it.
 
         With commit=False, the changes are only flushed, so the caller can commit
         them together with other changes (e.g. the correction that caused them).
@@ -366,7 +435,7 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
         DET_CONF_THRESHOLD and CLAS_CONF_THRESHOLD, and then to 0.0. A threshold that
         is not a number between 0 and 1 raises ValueError, and nothing is changed.
 
-        Returns the rows of the day (of camera_id, if given).
+        Returns the daily_analysis_result rows of the day (of camera_id, if given).
         """
 
         thresholds = _resolve_thresholds(det_threshold, clas_threshold)
@@ -390,7 +459,27 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
 
         if commit:
             utils.commit(session)
-        return self._day_rows(session, start, camera_id)
+        return self.get_by_start(session, start, camera_id)
+
+    def get_by_start(
+        self, session: Session, start_time: datetime, camera_id: int | None = None
+    ) -> list[DailyAnalysisResult]:
+        """Return the rows of the analysis days that start at start_time (of
+        camera_id, if given), ordered by camera, detection model and species."""
+
+        statement = (
+            select(DailyAnalysisResult)
+            .join(DailyAnalysisResult.analysis_day)
+            .where(AnalysisDay.start_time == start_time)
+        )
+        if camera_id is not None:
+            statement = statement.where(AnalysisDay.camera_id == camera_id)
+        statement = statement.order_by(
+            AnalysisDay.camera_id,
+            DailyAnalysisResult.det_model_id,
+            DailyAnalysisResult.taxonomy_id,
+        ).execution_options(populate_existing=True)
+        return list(session.scalars(statement).all())
 
     def _aggregate(
         self,
@@ -406,17 +495,22 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
         _lock_day(session, day)
 
         images = self._images_to_aggregate(session, start, end, camera_id, recompute)
-        existing_rows = self._day_rows(session, start, camera_id)
+        analysis_days = {
+            analysis_day.camera_id: analysis_day
+            for analysis_day in analysis_day_crud.get_by_start(
+                session, start, camera_id
+            )
+        }
         analyzed_counts = self._analyzed_image_counts(session, start, end, camera_id)
         if recompute:
-            _refuse_deleted_images(day, existing_rows, analyzed_counts)
-        image_counts = _image_counts(images, existing_rows, analyzed_counts, recompute)
+            _refuse_deleted_images(day, analysis_days, analyzed_counts)
+        image_counts = _image_counts(images, analysis_days, analyzed_counts, recompute)
 
-        # camera_id -> (det_threshold, clas_threshold) of its rows of the day
+        # camera_id -> (det_threshold, clas_threshold) of its analysis day
         kept_thresholds = (
             {
-                row.camera_id: (row.det_threshold, row.clas_threshold)
-                for row in existing_rows
+                camera: (analysis_day.det_threshold, analysis_day.clas_threshold)
+                for camera, analysis_day in analysis_days.items()
             }
             if keep_thresholds or not recompute
             else {}
@@ -425,23 +519,68 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
         def thresholds_of_camera(camera: int) -> tuple[float, float]:
             return kept_thresholds.get(camera, thresholds)
 
-        totals = _species_totals(images, thresholds_of_camera)
+        parts = _image_parts(images, thresholds_of_camera)
 
+        # a rebuild also covers analysis days whose images all have no results now
+        cameras = {image.camera_id for image in images}
         if recompute:
-            self._delete_day_rows(session, start, camera_id)
-            existing_rows = []
-        self._write_rows(
-            session,
-            start,
-            end,
-            existing_rows,
-            totals,
-            image_counts,
-            thresholds_of_camera,
-        )
+            cameras |= set(analysis_days)
+        for camera in sorted(cameras):
+            analysis_day = analysis_days.get(camera)
+            if analysis_day is None:
+                analysis_day = AnalysisDay(camera_id=camera, start_time=start)
+                session.add(analysis_day)
+            analysis_day.det_threshold, analysis_day.clas_threshold = (
+                thresholds_of_camera(camera)
+            )
+            analysis_day.image_count = image_counts.get(camera, 0)
+            self._write_events(session, analysis_day, parts[camera], recompute)
 
         _mark_as_analyzed(images)
         session.flush()
+
+    def _write_events(
+        self,
+        session: Session,
+        analysis_day: AnalysisDay,
+        parts: _Parts,
+        recompute: bool,
+    ) -> None:
+        """Replace the events and results of an analysis day with the ones merged
+        from the parts, and from its stored events unless recompute is set."""
+
+        if analysis_day.id is None:
+            session.flush()  # a new analysis day needs its id
+        elif not parts and not recompute:
+            return  # nothing new, keep the stored events
+        else:
+            if not recompute:
+                for event in event_crud.get_by_analysis_day(session, analysis_day.id):
+                    parts[(event.det_model_id, event.taxonomy_id)].append(
+                        EventPart.of_event(event)
+                    )
+            analysis_day_crud.clear_results(session, analysis_day.id)
+            # the collections may still hold the deleted rows
+            session.expire(analysis_day, ["events", "daily_analysis_results"])
+
+        for (det_model_id, taxonomy_id), key_parts in sorted(parts.items()):
+            events = [
+                Event(
+                    analysis_day_id=analysis_day.id,
+                    start_time=part.start_time,
+                    end_time=part.end_time,
+                    duration=part.duration,
+                    det_model_id=det_model_id,
+                    taxonomy_id=taxonomy_id,
+                    max_n=part.max_n,
+                    taxonomy_count=part.taxonomy_count,
+                    avg_confidence=part.confidence_sum / part.taxonomy_count,
+                    image_count=part.image_count,
+                )
+                for part in merge_into_events(key_parts)
+            ]
+            session.add_all(events)
+            session.add(_summary(analysis_day.id, det_model_id, taxonomy_id, events))
 
     def _images_to_aggregate(
         self,
@@ -477,61 +616,6 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
             statement = statement.where(ImageCapture.analyzed_at.is_(None))
         return list(session.scalars(statement).all())
 
-    def _delete_day_rows(
-        self, session: Session, start: datetime, camera_id: int | None
-    ) -> None:
-        """Delete the rows of a day (of camera_id, if given)."""
-
-        statement = delete(DailyAnalysisResult).where(
-            DailyAnalysisResult.start_time == start
-        )
-        if camera_id is not None:
-            statement = statement.where(DailyAnalysisResult.camera_id == camera_id)
-        session.execute(statement)
-
-    def _write_rows(
-        self,
-        session: Session,
-        start: datetime,
-        end: datetime,
-        existing_rows: list[DailyAnalysisResult],
-        totals: dict[tuple[int, int, int], list[float]],
-        image_counts: dict[int, int],
-        thresholds_of_camera: Callable[[int], tuple[float, float]],
-    ) -> None:
-        """Merge the totals into the existing rows, add rows for the other ones,
-        and update the image count of all rows."""
-
-        rows = {
-            (row.camera_id, row.det_model_id, row.taxonomy_id): row
-            for row in existing_rows
-        }
-        for key, (count, confidence_sum) in totals.items():
-            row = rows.get(key)
-            if row is not None:
-                _merge_into_row(row, count, confidence_sum)
-                continue
-
-            camera, det_model_id, taxonomy_id = key
-            det_threshold, clas_threshold = thresholds_of_camera(camera)
-            session.add(
-                DailyAnalysisResult(
-                    camera_id=camera,
-                    start_time=start,
-                    end_time=end,
-                    det_model_id=det_model_id,
-                    taxonomy_id=taxonomy_id,
-                    taxonomy_count=count,
-                    avg_confidence=confidence_sum / count,
-                    det_threshold=det_threshold,
-                    clas_threshold=clas_threshold,
-                    image_count=image_counts[camera],
-                )
-            )
-
-        for row in existing_rows:
-            row.image_count = image_counts[row.camera_id]
-
     def _analyzed_image_counts(
         self, session: Session, start: datetime, end: datetime, camera_id: int | None
     ) -> dict[int, int]:
@@ -550,22 +634,6 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
             statement = statement.where(ImageCapture.camera_id == camera_id)
         return dict(session.execute(statement).all())
 
-    def _day_rows(
-        self, session: Session, start: datetime, camera_id: int | None
-    ) -> list[DailyAnalysisResult]:
-        """Return the rows of a day and camera_id (if given)."""
-        statement = select(DailyAnalysisResult).where(
-            DailyAnalysisResult.start_time == start
-        )
-        if camera_id is not None:
-            statement = statement.where(DailyAnalysisResult.camera_id == camera_id)
-        statement = statement.order_by(
-            DailyAnalysisResult.camera_id,
-            DailyAnalysisResult.det_model_id,
-            DailyAnalysisResult.taxonomy_id,
-        ).execution_options(populate_existing=True)
-        return list(session.scalars(statement).all())
-
     def pending_days(
         self, session: Session, before: date, tz: str | ZoneInfo | None = None
     ) -> list[date]:
@@ -574,7 +642,7 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
 
         zone = _zone(tz)
         start, _ = day_bounds(before, zone)
-        local_day = func.date(func.timezone(zone.key, ImageCapture.captured_at))
+        local_day = _sql_day_of(ImageCapture.captured_at, zone)
         statement = (
             select(local_day)
             .where(
@@ -594,7 +662,7 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
     ) -> None:
         """Rebuild the results of an image's camera and day (in tz, defaults to
         ANALYSIS_TZ) if the image was already aggregated, e.g. after a user
-        correction, with the thresholds its rows already have, so that a correction
+        correction, with the thresholds its analysis day already has, so that a correction
         doesn't change other counts. Does not commit."""
 
         image = session.get(ImageCapture, image_capture_id)
@@ -602,7 +670,7 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
             return
 
         zone = _zone(tz)
-        day = image.captured_at.astimezone(zone).date()
+        day = day_of(image.captured_at, zone)
         # wait for a running aggregation of the day, then check if it used the image
         _lock_day(session, day)
         session.refresh(image)
@@ -631,8 +699,8 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
         is committed on its own, so a failure keeps the ones rebuilt so far.
 
         Images moved out of the watch folder are included. Skipped are a camera and day
-        with deleted images, since their results would be lost. They keep their rows,
-        with the thresholds stored in them. Thresholds default like in
+        with deleted images, since their results would be lost. They keep their events,
+        with their thresholds. Thresholds default like in
         compute_daily_results.
         """
 
@@ -643,7 +711,7 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
         zone = _zone(tz)
         start, _ = day_bounds(before, zone)
 
-        local_day = func.date(func.timezone(zone.key, ImageCapture.captured_at))
+        local_day = _sql_day_of(ImageCapture.captured_at, zone)
         with_images = {
             (day, camera_id)
             for day, camera_id in session.execute(
@@ -652,20 +720,18 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
                 .distinct()
             )
         }
-        with_results = {
+        analyzed = {
             (day, camera_id)
             for day, camera_id in session.execute(
                 select(
-                    func.date(func.timezone(zone.key, DailyAnalysisResult.start_time)),
-                    DailyAnalysisResult.camera_id,
-                )
-                .where(DailyAnalysisResult.start_time < start)
-                .distinct()
+                    _sql_day_of(AnalysisDay.start_time, zone),
+                    AnalysisDay.camera_id,
+                ).where(AnalysisDay.start_time < start)
             )
         }
 
-        # results without any image left can't be rebuilt either
-        skipped = with_results - with_images
+        # analysis days without any image left can't be rebuilt either
+        skipped = analyzed - with_images
         recomputed = []
         for day, camera_id in sorted(with_images):
             try:
