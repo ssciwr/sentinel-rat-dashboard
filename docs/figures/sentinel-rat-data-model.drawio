@@ -1,0 +1,736 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="data-model" name="Data model">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="ObjectDetection" value="ObjectDetection" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="900" y="80" width="250" height="208" as="geometry"/>
+        </mxCell>
+        <mxCell id="ObjectDetection.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="ObjectDetection">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ObjectDetection.image_capture_id" value="+ image_capture_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ObjectDetection">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ObjectDetection.det_model_id" value="+ det_model_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ObjectDetection">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ObjectDetection.created_at" value="+ created_at: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ObjectDetection">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ObjectDetection.confidence" value="+ confidence: float" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ObjectDetection">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ObjectDetection.bbox" value="+ bbox: JSONB" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ObjectDetection">
+          <mxGeometry x="0" y="156" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ObjectDetection.detected_class" value="+ detected_class: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ObjectDetection">
+          <mxGeometry x="0" y="182" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ClassificationCorrection" value="ClassificationCorrection" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="740" width="250" height="260" as="geometry"/>
+        </mxCell>
+        <mxCell id="ClassificationCorrection.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="ClassificationCorrection">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ClassificationCorrection.species_classification_id" value="+ species_classification_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ClassificationCorrection">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ClassificationCorrection.new_obj_det_id" value="+ new_obj_det_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ClassificationCorrection">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ClassificationCorrection.new_classification_id" value="+ new_classification_id: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ClassificationCorrection">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ClassificationCorrection.app_user_id" value="+ app_user_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ClassificationCorrection">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ClassificationCorrection.corrected_taxonomy_id" value="+ corrected_taxonomy_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ClassificationCorrection">
+          <mxGeometry x="0" y="156" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ClassificationCorrection.comment" value="+ comment: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ClassificationCorrection">
+          <mxGeometry x="0" y="182" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ClassificationCorrection.last_updated" value="+ last_updated: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ClassificationCorrection">
+          <mxGeometry x="0" y="208" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ClassificationCorrection.action" value="+ action: enum" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ClassificationCorrection">
+          <mxGeometry x="0" y="234" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AnalysisDay" value="AnalysisDay" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="80" y="560" width="250" height="182" as="geometry"/>
+        </mxCell>
+        <mxCell id="AnalysisDay.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="AnalysisDay">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AnalysisDay.camera_id" value="+ camera_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="AnalysisDay">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AnalysisDay.start_time" value="+ start_time: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="AnalysisDay">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AnalysisDay.det_threshold" value="+ det_threshold: float" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="AnalysisDay">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AnalysisDay.clas_threshold" value="+ clas_threshold: float" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="AnalysisDay">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AnalysisDay.image_count" value="+ image_count: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="AnalysisDay">
+          <mxGeometry x="0" y="156" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Taxonomy" value="Taxonomy" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="900" y="800" width="250" height="286" as="geometry"/>
+        </mxCell>
+        <mxCell id="Taxonomy.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="Taxonomy">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Taxonomy.kingdom" value="+ kingdom: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Taxonomy">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Taxonomy.phylum" value="+ phylum: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Taxonomy">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Taxonomy.class_name" value="+ class_name: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Taxonomy">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Taxonomy.order" value="+ order: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Taxonomy">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Taxonomy.family" value="+ family: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Taxonomy">
+          <mxGeometry x="0" y="156" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Taxonomy.genus" value="+ genus: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Taxonomy">
+          <mxGeometry x="0" y="182" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Taxonomy.species" value="+ species: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Taxonomy">
+          <mxGeometry x="0" y="208" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Taxonomy.common_name" value="+ common_name: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Taxonomy">
+          <mxGeometry x="0" y="234" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Taxonomy.is_predator" value="+ is_predator: bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Taxonomy">
+          <mxGeometry x="0" y="260" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DailyAnalysisResult" value="DailyAnalysisResult" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="460" y="420" width="250" height="234" as="geometry"/>
+        </mxCell>
+        <mxCell id="DailyAnalysisResult.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="DailyAnalysisResult">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DailyAnalysisResult.analysis_day_id" value="+ analysis_day_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DailyAnalysisResult">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DailyAnalysisResult.det_model_id" value="+ det_model_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DailyAnalysisResult">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DailyAnalysisResult.taxonomy_id" value="+ taxonomy_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DailyAnalysisResult">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DailyAnalysisResult.event_count" value="+ event_count: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DailyAnalysisResult">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DailyAnalysisResult.total_event_duration" value="+ total_event_duration: timedelta" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DailyAnalysisResult">
+          <mxGeometry x="0" y="156" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DailyAnalysisResult.most_active_event_id" value="+ most_active_event_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DailyAnalysisResult">
+          <mxGeometry x="0" y="182" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DailyAnalysisResult.most_busy_event_id" value="+ most_busy_event_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DailyAnalysisResult">
+          <mxGeometry x="0" y="208" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="MLModel" value="MLModel" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="900" y="340" width="250" height="156" as="geometry"/>
+        </mxCell>
+        <mxCell id="MLModel.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="MLModel">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="MLModel.name" value="+ name: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="MLModel">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="MLModel.version" value="+ version: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="MLModel">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="MLModel.task" value="+ task: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="MLModel">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="MLModel.description" value="+ description: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="MLModel">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ImageCapture" value="ImageCapture" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="460" y="80" width="250" height="260" as="geometry"/>
+        </mxCell>
+        <mxCell id="ImageCapture.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="ImageCapture">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ImageCapture.camera_id" value="+ camera_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ImageCapture">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ImageCapture.image_path" value="+ image_path: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ImageCapture">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ImageCapture.captured_at" value="+ captured_at: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ImageCapture">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ImageCapture.uploaded_at" value="+ uploaded_at: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ImageCapture">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ImageCapture.location" value="+ location: Geometry" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ImageCapture">
+          <mxGeometry x="0" y="156" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ImageCapture.analyzed_at" value="+ analyzed_at: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ImageCapture">
+          <mxGeometry x="0" y="182" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ImageCapture.file_status" value="+ file_status: enum" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ImageCapture">
+          <mxGeometry x="0" y="208" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ImageCapture.stored_path" value="+ stored_path: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="ImageCapture">
+          <mxGeometry x="0" y="234" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="CameraLocationHistory" value="CameraLocationHistory" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="80" y="80" width="250" height="156" as="geometry"/>
+        </mxCell>
+        <mxCell id="CameraLocationHistory.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="CameraLocationHistory">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="CameraLocationHistory.camera_id" value="+ camera_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="CameraLocationHistory">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="CameraLocationHistory.location" value="+ location: Geometry" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="CameraLocationHistory">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="CameraLocationHistory.valid_from" value="+ valid_from: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="CameraLocationHistory">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="CameraLocationHistory.valid_to" value="+ valid_to: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="CameraLocationHistory">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Camera" value="Camera" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="80" y="300" width="250" height="182" as="geometry"/>
+        </mxCell>
+        <mxCell id="Camera.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="Camera">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Camera.name" value="+ name: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Camera">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Camera.location" value="+ location: Geometry" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Camera">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Camera.description" value="+ description: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Camera">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Camera.installation_date" value="+ installation_date: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Camera">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Camera.status" value="+ status: enum" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Camera">
+          <mxGeometry x="0" y="156" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection" value="DetectionCorrection" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="80" width="250" height="312" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="DetectionCorrection">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection.object_detection_id" value="+ object_detection_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DetectionCorrection">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection.new_detection_id" value="+ new_detection_id: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DetectionCorrection">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection.image_capture_id" value="+ image_capture_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DetectionCorrection">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection.det_model_id" value="+ det_model_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DetectionCorrection">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection.app_user_id" value="+ app_user_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DetectionCorrection">
+          <mxGeometry x="0" y="156" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection.corrected_bbox" value="+ corrected_bbox: JSONB" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DetectionCorrection">
+          <mxGeometry x="0" y="182" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection.corrected_class" value="+ corrected_class: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DetectionCorrection">
+          <mxGeometry x="0" y="208" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection.comment" value="+ comment: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DetectionCorrection">
+          <mxGeometry x="0" y="234" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection.last_updated" value="+ last_updated: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DetectionCorrection">
+          <mxGeometry x="0" y="260" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="DetectionCorrection.action" value="+ action: enum" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="DetectionCorrection">
+          <mxGeometry x="0" y="286" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AppUser" value="AppUser" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="460" width="250" height="208" as="geometry"/>
+        </mxCell>
+        <mxCell id="AppUser.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="AppUser">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AppUser.username" value="+ username: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="AppUser">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AppUser.full_name" value="+ full_name: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="AppUser">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AppUser.password" value="+ password: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="AppUser">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AppUser.is_active" value="+ is_active: bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="AppUser">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AppUser.created_at" value="+ created_at: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="AppUser">
+          <mxGeometry x="0" y="156" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="AppUser.updated_at" value="+ updated_at: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="AppUser">
+          <mxGeometry x="0" y="182" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="SpeciesClassification" value="SpeciesClassification" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="900" y="560" width="250" height="182" as="geometry"/>
+        </mxCell>
+        <mxCell id="SpeciesClassification.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="SpeciesClassification">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="SpeciesClassification.object_detection_id" value="+ object_detection_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="SpeciesClassification">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="SpeciesClassification.taxonomy_id" value="+ taxonomy_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="SpeciesClassification">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="SpeciesClassification.clas_model_id" value="+ clas_model_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="SpeciesClassification">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="SpeciesClassification.created_at" value="+ created_at: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="SpeciesClassification">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="SpeciesClassification.confidence" value="+ confidence: float" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="SpeciesClassification">
+          <mxGeometry x="0" y="156" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event" value="Event" style="swimlane;fontStyle=1;align=center;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="460" y="720" width="250" height="312" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event.id" value="+ id: int (PK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="Event">
+          <mxGeometry x="0" y="26" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event.analysis_day_id" value="+ analysis_day_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Event">
+          <mxGeometry x="0" y="52" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event.start_time" value="+ start_time: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Event">
+          <mxGeometry x="0" y="78" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event.end_time" value="+ end_time: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Event">
+          <mxGeometry x="0" y="104" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event.duration" value="+ duration: timedelta" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Event">
+          <mxGeometry x="0" y="130" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event.det_model_id" value="+ det_model_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Event">
+          <mxGeometry x="0" y="156" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event.taxonomy_id" value="+ taxonomy_id: int (FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Event">
+          <mxGeometry x="0" y="182" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event.max_n" value="+ max_n: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Event">
+          <mxGeometry x="0" y="208" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event.taxonomy_count" value="+ taxonomy_count: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Event">
+          <mxGeometry x="0" y="234" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event.avg_confidence" value="+ avg_confidence: float" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Event">
+          <mxGeometry x="0" y="260" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="Event.image_count" value="+ image_count: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" vertex="1" parent="Event">
+          <mxGeometry x="0" y="286" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="fk:ObjectDetection.image_capture_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ObjectDetection.image_capture_id" target="ImageCapture.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="745" y="145.0"/>
+              <mxPoint x="745" y="119.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ObjectDetection.image_capture_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ObjectDetection.image_capture_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ObjectDetection.image_capture_id:1" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ObjectDetection.image_capture_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="10" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ObjectDetection.det_model_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ObjectDetection.det_model_id" target="MLModel.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="785" y="171.0"/>
+              <mxPoint x="785" y="379.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ObjectDetection.det_model_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ObjectDetection.det_model_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ObjectDetection.det_model_id:1" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ObjectDetection.det_model_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-10" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.species_classification_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ClassificationCorrection.species_classification_id" target="SpeciesClassification.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1270" y="805.0"/>
+              <mxPoint x="1270" y="599.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.species_classification_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ClassificationCorrection.species_classification_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.species_classification_id:1" value="0..1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ClassificationCorrection.species_classification_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="18" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.new_obj_det_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ClassificationCorrection.new_obj_det_id" target="DetectionCorrection.new_detection_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1660" y="831.0"/>
+              <mxPoint x="1660" y="171.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.new_obj_det_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ClassificationCorrection.new_obj_det_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.new_obj_det_id:1" value="0..1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ClassificationCorrection.new_obj_det_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="18" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.app_user_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ClassificationCorrection.app_user_id" target="AppUser.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1630" y="883.0"/>
+              <mxPoint x="1630" y="499.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.app_user_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ClassificationCorrection.app_user_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.app_user_id:1" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ClassificationCorrection.app_user_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="10" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.corrected_taxonomy_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ClassificationCorrection.corrected_taxonomy_id" target="Taxonomy.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1195" y="909.0"/>
+              <mxPoint x="1195" y="839.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.corrected_taxonomy_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ClassificationCorrection.corrected_taxonomy_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ClassificationCorrection.corrected_taxonomy_id:1" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ClassificationCorrection.corrected_taxonomy_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="10" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:AnalysisDay.camera_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="AnalysisDay.camera_id" target="Camera.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="40" y="625.0"/>
+              <mxPoint x="40" y="339.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:AnalysisDay.camera_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:AnalysisDay.camera_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:AnalysisDay.camera_id:1" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:AnalysisDay.camera_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-10" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.analysis_day_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="DailyAnalysisResult.analysis_day_id" target="AnalysisDay.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="375" y="485.0"/>
+              <mxPoint x="375" y="599.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.analysis_day_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DailyAnalysisResult.analysis_day_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.analysis_day_id:1" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DailyAnalysisResult.analysis_day_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="10" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.det_model_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="DailyAnalysisResult.det_model_id" target="MLModel.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="785" y="511.0"/>
+              <mxPoint x="785" y="379.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.det_model_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DailyAnalysisResult.det_model_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.taxonomy_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="DailyAnalysisResult.taxonomy_id" target="Taxonomy.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="825" y="537.0"/>
+              <mxPoint x="825" y="839.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.taxonomy_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DailyAnalysisResult.taxonomy_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.taxonomy_id:1" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DailyAnalysisResult.taxonomy_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-10" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.most_active_event_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="DailyAnalysisResult.most_active_event_id" target="Event.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="420" y="615.0"/>
+              <mxPoint x="420" y="759.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.most_active_event_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DailyAnalysisResult.most_active_event_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.most_active_event_id:1" value="0..1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DailyAnalysisResult.most_active_event_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.most_busy_event_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="DailyAnalysisResult.most_busy_event_id" target="Event.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="420" y="641.0"/>
+              <mxPoint x="420" y="759.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DailyAnalysisResult.most_busy_event_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DailyAnalysisResult.most_busy_event_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ImageCapture.camera_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ImageCapture.camera_id" target="Camera.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="395" y="145.0"/>
+              <mxPoint x="395" y="339.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ImageCapture.camera_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ImageCapture.camera_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:ImageCapture.camera_id:1" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:ImageCapture.camera_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="10" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:CameraLocationHistory.camera_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="CameraLocationHistory.camera_id" target="Camera.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="40" y="145.0"/>
+              <mxPoint x="40" y="339.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:CameraLocationHistory.camera_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:CameraLocationHistory.camera_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DetectionCorrection.object_detection_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=1;entryY=0.25;" edge="1" parent="1" source="DetectionCorrection.object_detection_id" target="ObjectDetection.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1270" y="145.0"/>
+              <mxPoint x="1270" y="112.5"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DetectionCorrection.object_detection_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DetectionCorrection.object_detection_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DetectionCorrection.object_detection_id:1" value="0..1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DetectionCorrection.object_detection_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="18" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DetectionCorrection.image_capture_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="DetectionCorrection.image_capture_id" target="ImageCapture.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1295" y="197.0"/>
+              <mxPoint x="1295" y="50"/>
+              <mxPoint x="745" y="50"/>
+              <mxPoint x="745" y="119.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DetectionCorrection.image_capture_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DetectionCorrection.image_capture_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DetectionCorrection.det_model_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="DetectionCorrection.det_model_id" target="MLModel.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1220" y="223.0"/>
+              <mxPoint x="1220" y="379.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DetectionCorrection.det_model_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DetectionCorrection.det_model_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DetectionCorrection.det_model_id:1" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DetectionCorrection.det_model_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="10" y="-13" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DetectionCorrection.app_user_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="DetectionCorrection.app_user_id" target="AppUser.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1630" y="249.0"/>
+              <mxPoint x="1630" y="499.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:DetectionCorrection.app_user_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:DetectionCorrection.app_user_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:SpeciesClassification.object_detection_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=1;entryY=0.75;" edge="1" parent="1" source="SpeciesClassification.object_detection_id" target="ObjectDetection.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1245" y="625.0"/>
+              <mxPoint x="1245" y="125.5"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:SpeciesClassification.object_detection_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:SpeciesClassification.object_detection_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:SpeciesClassification.object_detection_id:1" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:SpeciesClassification.object_detection_id">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="10" y="14" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:SpeciesClassification.taxonomy_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="SpeciesClassification.taxonomy_id" target="Taxonomy.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1195" y="651.0"/>
+              <mxPoint x="1195" y="839.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:SpeciesClassification.taxonomy_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:SpeciesClassification.taxonomy_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:SpeciesClassification.clas_model_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="SpeciesClassification.clas_model_id" target="MLModel.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1220" y="677.0"/>
+              <mxPoint x="1220" y="379.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:SpeciesClassification.clas_model_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:SpeciesClassification.clas_model_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:Event.analysis_day_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="Event.analysis_day_id" target="AnalysisDay.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="375" y="785.0"/>
+              <mxPoint x="375" y="599.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:Event.analysis_day_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:Event.analysis_day_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:Event.det_model_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="Event.det_model_id" target="MLModel.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="785" y="889.0"/>
+              <mxPoint x="785" y="379.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:Event.det_model_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:Event.det_model_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:Event.taxonomy_id" style="endArrow=open;html=1;endSize=12;startArrow=diamondThin;startSize=14;startFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="Event.taxonomy_id" target="Taxonomy.id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="825" y="915.0"/>
+              <mxPoint x="825" y="839.0"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fk:Event.taxonomy_id:n" value="0..n" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=11;labelBackgroundColor=none;" vertex="1" connectable="0" parent="fk:Event.taxonomy_id">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="18" y="-12" as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel:events" value="summarizes" style="html=1;dashed=1;endArrow=open;endFill=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="DailyAnalysisResult" target="Event">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
