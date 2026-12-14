@@ -168,6 +168,26 @@
     setActiveHeatmapMetric(currentMetric);
     setAdvancedFilters(advancedFilters);
   }
+
+  // Dates without data appear faded on the timeline so the user can tell as they look at it.
+  function attachTimelineDayStyles(event) {
+    var input = event.target;
+    if (input.id !== "time_slider") {
+      return;
+    }
+    var timeline = input.closest(".global-date-slider");
+    var analysisDays = new Set(timeline.dataset.analysisDays.split(",").map(Number));
+    var slider = window.jQuery(input).data("ionRangeSlider");
+    function updateDayStyles() {
+      timeline.querySelectorAll(".irs-grid-text, .irs-grid-pol:not(.small), .irs-single").forEach(function(label) {
+        var date = label.classList.contains("irs-single") ?
+          slider.result.from : slider.convertToValue(parseFloat(label.style.left));
+        label.classList.toggle("is-empty-day", !analysisDays.has(Math.round(date / 86400000)));
+      });
+    }
+    new MutationObserver(updateDayStyles).observe(timeline, { childList: true, subtree: true });
+    updateDayStyles();
+  }
   /* AI-Generated */
   function attachHeatmapControls() {
     if (document._sentinelHeatmapControls) {
@@ -205,6 +225,7 @@
     attachHeatmapControls();
   }
   if (window.jQuery) {
+    window.jQuery(document).on("shiny:bound", attachTimelineDayStyles);
     window.jQuery(document).on("shiny:connected shiny:bound shown.bs.tab", attachHeatmapControls);
   }
 })();

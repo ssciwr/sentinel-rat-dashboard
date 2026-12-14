@@ -20,6 +20,7 @@
 .map-control-toggle:focus-within { outline: 2px solid #245c78; outline-offset: 2px; }
 .collapse-toggle[aria-controls="spatial_filters"][aria-expanded="false"] { visibility: hidden; }
 .map-legend-overlay { position: absolute; left: 18px; top: 18px; z-index: 700; }
+.heatmap-empty-day { top: 72px; z-index: 700; color: rgba(255, 255, 255, 0.7); text-shadow: 0 1px 3px #10251f; pointer-events: none; }
 .heatmap-map-error { position: absolute; left: 50%; bottom: 170px; z-index: 720; display: flex; align-items: center; gap: 14px; max-width: calc(100% - 36px); padding: 12px 14px; transform: translateX(-50%); border-radius: 12px; background: #f8faf6; box-shadow: 0 3px 12px #10251f40; }
 .heatmap-map-error-copy { display: grid; gap: 2px; }
 .heatmap-map-error-copy span { font-size: 0.8rem; }
