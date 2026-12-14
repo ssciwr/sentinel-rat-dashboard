@@ -1,7 +1,7 @@
 map_toolbar <- function() {
   div(
     class = "heatmap-floating-controls d-flex align-items-center gap-2",
-    actionButton("toggle_map_filters", "Filters", icon = sentinel_icon("funnel"), class = "btn-light shadow-sm map-control-button"),
+    actionButton("toggle_map_filters", tagList("Filters", uiOutput("map_filter_count", inline = TRUE, role = "status")), icon = sentinel_icon("funnel"), class = "btn-light shadow-sm map-control-button"),
     uiOutput("map_location_control", inline = TRUE)
   )
 }

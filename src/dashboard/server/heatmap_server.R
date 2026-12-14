@@ -135,6 +135,13 @@ register_heatmap_server <- function(input, output, session, state) {
     bslib::toggle_sidebar("spatial_filters")
   })
 
+  # Indicate how many/if filters are being applied to the current map grids data
+  output$map_filter_count <- renderUI({
+    active_filters <- with(current_heatmap_filter_settings(), sum(predator_threshold > 0 | predator_direction == "below",
+      rodent_threshold > 0 | rodent_direction == "below", total_threshold > 0 | total_direction == "below"))
+    span(class = paste("badge rounded-pill", if (active_filters > 0) "bg-primary text-dark" else "bg-secondary"),
+      active_filters, span(class = "visually-hidden", " active filters"))
+  })
   observeEvent(input$heatmap_focus_location, {
     tryCatch({
       destination <- map_location_switch(input$heatmap_map_center)$destination
