@@ -712,6 +712,14 @@ class DailyAnalysisResult(Base):
             "taxonomy_id",
             name="uq_daily_analysis",
         ),
+        # an event is the most active (most busy) event of at most one row;
+        # several NULLs are allowed
+        UniqueConstraint(
+            "most_active_event_id", name="uq_daily_analysis_most_active_event"
+        ),
+        UniqueConstraint(
+            "most_busy_event_id", name="uq_daily_analysis_most_busy_event"
+        ),
         # a day without events has no row
         CheckConstraint("event_count >= 1", name="ck_daily_analysis_event_count"),
     )
