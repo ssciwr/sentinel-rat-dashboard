@@ -22,7 +22,7 @@ map_zoom_controls <- function() {
 
 # Timeline plus the Month/Year buttons
 map_timeline <- function() {
-  initial_day <- min(map_days)
+  initial_day <- head(map_days, 1L)
   initial_month_days <- map_days[format(map_days, "%Y-%m") == format(initial_day, "%Y-%m")]
   div(
     class = "global-date-bar",
@@ -39,13 +39,13 @@ map_timeline <- function() {
           heatmap_metric_button("predator", "Predator pressure")
         )
       ),
-      div(
+      if (length(initial_day)) div(
         class = "timeline-date-controls d-flex align-items-center gap-3",
         div(class = "timeline-date-field", tags$label(`for` = "time_month", "Month"), selectInput("time_month", NULL, map_month_choices, format(initial_day, "%m"), width = "100px", selectize = FALSE)),
         div(class = "timeline-date-field", tags$label(`for` = "time_year", "Year"), selectInput("time_year", NULL, map_year_choices, format(initial_day, "%Y"), width = "100px", selectize = FALSE))
       )
     ),
-    div(
+    if (length(initial_day)) div(
       class = "global-date-slider",
       sliderInput(
         "time_slider", label = NULL,

@@ -13,7 +13,8 @@ with an account created manually by the CLI on the server. There is no other way
 
 When logged in, as a user you can update or edit cameras.
 
-The database requires data from cameras dailyresults to function.
+The map will render analysis data if any exists. If not, for example in the case of a fresh DB, it says "No data available yet".
+(see https://github.com/ssciwr/sentinel-rat-dashboard/pull/24#pullrequestreview-6264497422 for more info)
 
 ### Create a user
 By running this in the CLI (From the R docker image)

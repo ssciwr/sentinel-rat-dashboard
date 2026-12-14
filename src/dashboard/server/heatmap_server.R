@@ -24,10 +24,14 @@ register_heatmap_server <- function(input, output, session, state) {
   heatmap_view_state <- reactive({
     tryCatch({
       metric <- selected_heatmap_metric(input$heatmap_metric)
+      camera_logs <- state$camera_day_logs()
+      display_grid <- if (nrow(camera_logs) > 0) {
+        map_snapshot(input$time_slider, metric, current_heatmap_filter_settings(), camera_logs)
+      } else camera_logs
       list(
         metric = metric,
-        display_grid = map_snapshot(input$time_slider, metric, current_heatmap_filter_settings(), state$camera_day_logs()),
-        show_cells = !isFALSE(input$show_heatmap_cells)
+        display_grid = display_grid,
+        show_cells = nrow(display_grid) > 0 && !isFALSE(input$show_heatmap_cells)
       )
     }, error = function(error) {
       record_heatmap_error(error)
@@ -167,7 +171,7 @@ register_heatmap_server <- function(input, output, session, state) {
   output$heatmap_legend <- renderUI({
     tryCatch({
       view <- heatmap_view_state()
-      if (is.null(view)) {
+      if (is.null(view) || nrow(view$display_grid) == 0) {
         return(NULL)
       }
       heatmap_legend_ui(view$metric, view$display_grid)
