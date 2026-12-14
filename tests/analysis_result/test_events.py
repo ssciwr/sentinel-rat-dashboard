@@ -165,9 +165,9 @@ def test_most_active_and_most_busy_events(get_session, setup):
     assert day_summaries(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (
             3,
-            timedelta(minutes=21),
-            at(20),
-            at(22),
+            timedelta(minutes=21),  # 20 minutes + 30 seconds + 30 seconds
+            at(20),  # most active event (longest)
+            at(22),  # most busy event (highest MaxN)
         )
     }
 

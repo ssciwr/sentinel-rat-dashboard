@@ -255,6 +255,7 @@ def _added_detection_species(
         return None
 
     classification_correction = _latest(correction.classification_corrections)
+    # usually, users have to specify a species when adding a new detection
     if classification_correction is None:
         return None
     return classification_correction.corrected_taxonomy_id, CORRECTED_CONFIDENCE
@@ -276,7 +277,7 @@ def _image_species(
         )
         for detection in image.object_detections
     ]
-    # an added detection belongs to the detection model it was added for
+    # an added detection (made by users) belongs to the detection model it was added for
     species += [
         (correction.det_model_id, _added_detection_species(correction))
         for correction in image.detection_corrections
@@ -323,7 +324,7 @@ def _image_counts(
             # keep counting from the stored number, so that deletions stay detectable
             already_counted = analysis_days[camera].image_count
         else:
-            # not analyzed yet, e.g. a database from before analysis_day existed
+            # (i) not analyzed yet or (ii) legacy data, before analysis_day table existed
             already_counted = analyzed_counts.get(camera, 0)
         image_counts[camera] = already_counted + new_counts[camera]
     return image_counts
@@ -404,38 +405,46 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
         """Group the detections of the images captured on a day into events and mark
         the images as analyzed (set analyzed_at).
 
-        Per camera with images, it writes an analysis_day row (thresholds and number
-        of analyzed images), an event row per event of a detection model and species,
-        and a daily_analysis_result row per detection model and species with events.
-        An event is a run of images with the species, with no gap longer than
-        EVENT_GAP between two of them. Events are cut at the end of the day.
+        Per camera with images, it writes:
+        * an `analysis_day` row (thresholds and number of analyzed images),
+        * an `event` row per event of a detection model and species, and
+        * a `daily_analysis_result` row per detection model and species with events.
 
-        The day runs from DAY_START (ANALYSIS_TIME, by default noon) on `day`
-        to DAY_START on the next date in tz (defaults to ANALYSIS_TZ), see day_bounds.
+        An event is a run of images with the species, with no gap longer than
+        `EVENT_GAP` between two of them. Events are cut at the end of the day.
+
+        The day runs from `DAY_START` (`ANALYSIS_TIME`, by default noon) on `day`
+        to `DAY_START` on the next date in `tz` (defaults to `ANALYSIS_TZ`), see `day_bounds`.
         User corrections override the model results; per item, the latest one wins.
 
         Model results below a confidence threshold are left out, and each analysis day
         stores the thresholds it was computed with.
 
-        By default, only images not aggregated yet (analyzed_at is NULL) are used,
+        By default, only images not aggregated yet (`analyzed_at` is NULL) are used,
         and they are merged into the stored events of the day, which can join
-        events. Images of a camera that already has an analysis day use its
+        events.
+
+        Images of a camera that already has an analysis day use its
         thresholds, so that the stored thresholds stay true for all of its events.
-        With recompute=True, all images of the day are used and the events of the day
+
+        With `recompute=True`, all images of the day are used and the events of the day
         are rebuilt with the thresholds of this call, also from images moved out of the
-        watch folder, as their results stay in the database. Raises DeletedImagesError
-        if some analyzed images were deleted, since their results would be lost.
-        With keep_thresholds=True as well, a camera that has an analysis day keeps its
+        watch folder, as their results stay in the database.
+
+        Raises `DeletedImagesError` if some analyzed images were deleted,
+        since their results would be lost.
+
+        With `keep_thresholds=True` as well, a camera that has an analysis day keeps its
         thresholds, e.g. when a user correction rebuilds it.
 
-        With commit=False, the changes are only flushed, so the caller can commit
+        With `commit=False`, the changes are only flushed, so the caller can commit
         them together with other changes (e.g. the correction that caused them).
 
-        det_threshold and clas_threshold default to the environment variables
-        DET_CONF_THRESHOLD and CLAS_CONF_THRESHOLD, and then to 0.0. A threshold that
-        is not a number between 0 and 1 raises ValueError, and nothing is changed.
+        `det_threshold` and `clas_threshold` default to the environment variables
+        `DET_CONF_THRESHOLD` and `CLAS_CONF_THRESHOLD`, and then to `0.0`. A threshold that
+        is not a number between 0 and 1 raises `ValueError`, and nothing is changed.
 
-        Returns the daily_analysis_result rows of the day (of camera_id, if given).
+        Returns the `daily_analysis_result` rows of the day (of camera_id, if given).
         """
 
         thresholds = _resolve_thresholds(det_threshold, clas_threshold)
@@ -492,6 +501,8 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
         keep_thresholds: bool,
         thresholds: tuple[float, float],
     ) -> None:
+        """See `compute_daily_results` for description of the arguments."""
+
         _lock_day(session, day)
 
         images = self._images_to_aggregate(session, start, end, camera_id, recompute)
@@ -529,11 +540,12 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
             analysis_day = analysis_days.get(camera)
             if analysis_day is None:
                 analysis_day = AnalysisDay(camera_id=camera, start_time=start)
-                session.add(analysis_day)
+                session.add(analysis_day)  # update analysis_day table
             analysis_day.det_threshold, analysis_day.clas_threshold = (
                 thresholds_of_camera(camera)
             )
             analysis_day.image_count = image_counts.get(camera, 0)
+            # update event and daily_analysis_result tables
             self._write_events(session, analysis_day, parts[camera], recompute)
 
         _mark_as_analyzed(images)
@@ -555,12 +567,14 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
             return  # nothing new, keep the stored events
         else:
             if not recompute:
+                # merge the stored events into the parts, so that they can join events
                 for event in event_crud.get_by_analysis_day(session, analysis_day.id):
                     parts[(event.det_model_id, event.taxonomy_id)].append(
                         EventPart.of_event(event)
                     )
             analysis_day_crud.clear_results(session, analysis_day.id)
             # the collections may still hold the deleted rows
+            # expire the attributes
             session.expire(analysis_day, ["events", "daily_analysis_results"])
 
         for (det_model_id, taxonomy_id), key_parts in sorted(parts.items()):
@@ -579,7 +593,8 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
                 )
                 for part in merge_into_events(key_parts)
             ]
-            session.add_all(events)
+            session.add_all(events)  # write to event table
+            # write to daily_analysis_result table
             session.add(_summary(analysis_day.id, det_model_id, taxonomy_id, events))
 
     def _images_to_aggregate(
@@ -660,10 +675,13 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
         image_capture_id: int,
         tz: str | ZoneInfo | None = None,
     ) -> None:
-        """Rebuild the results of an image's camera and day (in tz, defaults to
-        ANALYSIS_TZ) if the image was already aggregated, e.g. after a user
-        correction, with the thresholds its analysis day already has, so that a correction
-        doesn't change other counts. Does not commit."""
+        """Rebuild the results of the camera and day of an image, e.g. after a user
+        corrected it. The day is taken in tz (defaults to ANALYSIS_TZ).
+
+        Does nothing if the image was not aggregated yet: the next daily aggregation
+        will include it. The rebuild uses the thresholds stored on the analysis day,
+        not the current ones, so the correction is the only thing that changes the
+        results. Does not commit."""
 
         image = session.get(ImageCapture, image_capture_id)
         if image is None:
