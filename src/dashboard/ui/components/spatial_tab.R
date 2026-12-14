@@ -11,6 +11,7 @@ spatial_tab <- function() {
         map_toolbar(),
         div(class = "map-legend-overlay", uiOutput("heatmap_legend")),
         leafletOutput("heatmap_map", height = "100%"),
+        uiOutput("heatmap_empty_day"),
         uiOutput("heatmap_map_error"),
         map_timeline()
       )

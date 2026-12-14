@@ -181,6 +181,11 @@ register_heatmap_server <- function(input, output, session, state) {
     })
   })
 
+  output$heatmap_empty_day <- renderUI({
+    req(has_analysis, !selected_map_day(input$time_slider) %in% map_days)
+    div(class = "heatmap-empty-day position-absolute start-50 translate-middle-x text-center", role = "status", "No data for this day")
+  })
+
   output$heatmap_map_error <- renderUI({
     if (!isTRUE(map_update_error())) {
       return(NULL)

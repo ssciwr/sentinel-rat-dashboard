@@ -47,6 +47,7 @@ map_timeline <- function() {
     ),
     if (length(initial_day)) div(
       class = "global-date-slider",
+      `data-analysis-days` = paste(as.integer(map_days), collapse = ","),
       sliderInput(
         "time_slider", label = NULL,
         min = min(initial_month_days), max = max(initial_month_days), value = initial_day,
