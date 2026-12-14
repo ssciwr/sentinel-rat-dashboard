@@ -24,7 +24,10 @@ ui <- bslib::page_navbar(
   fillable_mobile = TRUE,
   gap = 0,
   padding = 0,
-  header = tags$head(sentinel_head_assets()),
+  header = tagList(
+    tags$head(sentinel_head_assets()),
+    if (!has_analysis) div(class = "alert alert-info m-0 rounded-0", role = "status", "No data available yet.")
+  ),
   spatial_tab(),
   bslib::nav_panel(
     "Correlation & Dynamics", value = "analytics", icon = sentinel_icon("activity"),
@@ -33,7 +36,7 @@ ui <- bslib::page_navbar(
   kpi_console_tab(),
   bslib::nav_spacer(),
   settings_ui(),
-  bslib::nav_item(actionButton(
+  if (has_analysis) bslib::nav_item(actionButton(
     "start-dashboard-tour", "Tour", icon = sentinel_icon("info-circle"), class = "btn-outline-light btn-sm"
   ))
 )

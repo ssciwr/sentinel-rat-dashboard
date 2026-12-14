@@ -17,3 +17,12 @@ test_that("startup loads species options independently of image records", {
   expect_false(exists("detections", dashboard, inherits = FALSE))
   expect_identical(dashboard$valid_detection_labels, species)
 })
+
+
+test_that("Dashboard renders even with no data(no 'analyses')", {
+  dashboard <- dashboard_test_data(analyses = NULL)
+  expect_length(dashboard$map_days, 0)
+  expect_equal(nrow(dashboard$camera_day_logs), 0)
+  expect_null(dashboard$kpi_console_data)
+  expect_identical(dashboard$camera_grid, dashboard_test_cameras)
+})

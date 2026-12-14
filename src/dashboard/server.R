@@ -21,9 +21,11 @@ server <- function(input, output, session) {
   )
 
   register_heatmap_server(input, output, session, state)
-  register_annotation_server(input, output, session, state, auth = auth)
-  register_analytics_server(output)
-  register_kpi_server(output)
-  register_settings_server(input, output, session, auth = auth, state = state)
-  register_tour_server(input, session, state)
+  register_settings_server(input, output, session, auth = auth, state = if (has_analysis) state)
+  if (has_analysis) {
+    register_annotation_server(input, output, session, state, auth = auth)
+    register_analytics_server(output)
+    register_kpi_server(output)
+    register_tour_server(input, session, state)
+  }
 }
