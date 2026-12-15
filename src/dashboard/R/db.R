@@ -74,17 +74,6 @@ species_label <- function(genus, species = NULL, common_name = NULL) {
   }
   # species may hold the epithet ("rattus") or the full binomial ("Rattus rattus")
   if (startsWith(species, paste0(genus, " "))) species else paste(genus, species)
-get_species <- function () {
-      prey_species <- species_roles$species[species_roles$role == "prey"]
-      predator_species <- species_roles$species[species_roles$role == "predator"]
-      list(prey=prey_species, predators=predator_species)
- }
-
-fetch_daily_analysis_result <- function(session = db_session, date) {
-    daily_analyses = reticulate::py_to_r(daily_analysis_result_crud$select($session)) # todo: How to give this a date
-    # Now need to make it into rows/ the format that the R one has:
-    prey, predators = get_species()
-
 }
 
 detection_to_row <- function(detection) {
