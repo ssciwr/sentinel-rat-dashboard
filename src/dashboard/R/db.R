@@ -64,10 +64,14 @@ predator_label <- function(is_predator) {
   if (isTRUE(is_predator)) "predator" else "prey"
 }
 
-# common name if known, otherwise the scientific name
-species_label <- function(genus, species = NULL, common_name = NULL) {
+# common name if known, otherwise the scientific name; a taxon without a genus is named
+# after the first of its higher_ranks (names from family up to kingdom)
+species_label <- function(genus, species = NULL, common_name = NULL, higher_ranks = NULL) {
   if (!is.null(common_name) && nzchar(common_name)) {
     return(common_name)
+  }
+  if (is.null(genus) || !nzchar(genus)) {
+    return(if (length(higher_ranks) > 0) higher_ranks[[1]] else "unknown")
   }
   if (is.null(species) || !nzchar(species)) {
     return(genus)
@@ -100,7 +104,11 @@ detection_to_row <- function(detection) {
   } else {
     taxonomy <- top$taxonomy
     species_text <- species_label(
-      taxonomy$genus, taxonomy$species, taxonomy$common_name
+      taxonomy$genus, taxonomy$species, taxonomy$common_name,
+      # c() drops the unknown (NULL) ranks
+      higher_ranks = c(
+        taxonomy$family, taxonomy$order, taxonomy$class_name, taxonomy$phylum, taxonomy$kingdom
+      )
     )
     species_confidence <- as.numeric(top$confidence)
     role <- predator_label(taxonomy$is_predator)

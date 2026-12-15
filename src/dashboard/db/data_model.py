@@ -268,16 +268,30 @@ class Taxonomy(Base):
     class_name: Mapped[str] = mapped_column(String(255), nullable=True)
     order: Mapped[str] = mapped_column(String(255), nullable=True)
     family: Mapped[str] = mapped_column(String(255), nullable=True)
-    genus: Mapped[str] = mapped_column(String(255), nullable=False)
+    # NULL for a taxon above genus level, e.g. the class "rodent" of a classifier
+    genus: Mapped[str | None] = mapped_column(String(255), nullable=True)
     species: Mapped[str] = mapped_column(String(255), nullable=True, index=True)
     common_name: Mapped[str] = mapped_column(String(255), nullable=True)
     is_predator: Mapped[bool | None] = mapped_column(
         Boolean, nullable=True, index=True
     )  # True: predator, False: prey, NULL: not assessed yet
 
-    # species and genus should be unique in combination
+    # a taxon is identified by all of its names, since genus and species can both be
+    # NULL; NULLs count as equal, so that the same taxon can't be added twice.
+    # is_predator is an assessment of the taxon, not part of its identity
     __table_args__ = (
-        UniqueConstraint("species", "genus", name="uq_taxonomy_species_genus"),
+        UniqueConstraint(
+            "kingdom",
+            "phylum",
+            "class_name",
+            "order",
+            "family",
+            "genus",
+            "species",
+            "common_name",
+            name="uq_taxonomy",
+            postgresql_nulls_not_distinct=True,
+        ),
     )
 
     # relationship to SpeciesClassification

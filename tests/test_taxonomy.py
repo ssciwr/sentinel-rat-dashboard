@@ -1,3 +1,6 @@
+import pytest
+from sqlalchemy.exc import IntegrityError
+
 from dashboard.db import taxonomy_crud
 
 
@@ -19,3 +22,28 @@ def test_filter_by_is_predator(get_session, created_multi_taxonomies):
     assert taxonomy_crud.filter(get_session, is_predator=False) == [prey]
     assert taxonomy_crud.filter(get_session, is_predator=None) == [not_assessed]
     assert taxonomy_crud.filter(get_session, is_predator=True) == []
+
+
+def test_taxa_without_genus_are_told_apart_by_their_other_names(get_session):
+    rodent = {"class_name": "mammalia", "order": "rodentia", "common_name": "rodent"}
+    muridae = {"class_name": "mammalia", "order": "rodentia", "family": "muridae"}
+
+    assert taxonomy_crud.add(get_session, **rodent).genus is None
+    taxonomy_crud.add(get_session, **muridae)
+
+    assert len(taxonomy_crud.select(get_session)) == 2
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        {"order": "rodentia", "common_name": "rodent"},
+        {"genus": "Rattus", "species": "rattus"},
+    ],
+)
+def test_same_taxon_cannot_be_added_twice(get_session, names):
+    taxonomy_crud.add(get_session, **names, is_predator=False)
+
+    # the empty fields count as equal, and is_predator doesn't make it another taxon
+    with pytest.raises(IntegrityError):
+        taxonomy_crud.add(get_session, **names, is_predator=True)

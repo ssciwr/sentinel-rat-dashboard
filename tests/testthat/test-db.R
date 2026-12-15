@@ -36,6 +36,27 @@ test_that("species_label prefers the common name", {
   expect_equal(species_label(genus), genus)
 })
 
+test_that("species_label names a taxon without a genus", {
+  expect_equal(species_label(NULL, NULL, "rodent", c("rodentia", "mammalia")), "rodent")
+  expect_equal(species_label(NULL, NULL, NULL, c("muridae", "rodentia")), "muridae")
+  expect_equal(species_label(NULL), "unknown")
+})
+
+test_that("a detection classified above genus level is converted", {
+  models <- reticulate::import("dashboard.db.data_model")
+  detected_at <- reticulate::import("datetime")$datetime(2024L, 1L, 1L)
+  muridae <- models$Taxonomy(class_name = "mammalia", order = "rodentia", family = "muridae")
+  animal <- models$ObjectDetection(
+    id = 1L, image_capture_id = 1L, det_model_id = 1L, confidence = 0.9,
+    detected_class = "animal", bbox = list(x = 200L, y = 150L), created_at = detected_at,
+    species_classifications = list(models$SpeciesClassification(taxonomy = muridae, confidence = 0.7))
+  )
+  detection <- detection_to_row(animal)
+  expect_equal(detection$species, "muridae")
+  expect_equal(detection$species_confidence, 0.7)
+  expect_equal(detection$role, "not assessed")
+})
+
 test_that("camera settings returns an empty data frame before cameras are added", {
   cameras <- fetch_camera_settings()
   expect_s3_class(cameras, "data.frame")
