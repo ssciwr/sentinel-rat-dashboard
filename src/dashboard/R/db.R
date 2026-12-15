@@ -142,17 +142,29 @@ fetch_detections <- function(session = db_session) {
   do.call(rbind, lapply(detections, detection_to_row))
 }
 
-# Convert a daily analysis result into one R data-frame row.
-# Tuyen please feel totally free to overwrite this when relevant
+# an event id that may be NULL, e.g. after its event was deleted
+optional_id <- function(id) {
+  if (is.null(id)) NA_integer_ else as.integer(id)
+}
+
+# Convert a daily analysis result into one R data-frame row: the events of one species
+# per analyzed day and detection model. The camera and start of the day come from its
+# analysis_day; the day ends at the start of the next one.
 daily_analysis_result_to_row <- function(daily_analysis_result) {
+  analysis_day <- daily_analysis_result$analysis_day
   data.frame(
     id = as.integer(daily_analysis_result$id),
-    camera_id = as.integer(daily_analysis_result$camera_id),
-    start_time = reticulate::py_to_r(daily_analysis_result$start_time),
-    end_time = reticulate::py_to_r(daily_analysis_result$end_time),
+    camera_id = as.integer(analysis_day$camera_id),
+    start_time = reticulate::py_to_r(analysis_day$start_time),
+    # counts of different detection models must not be summed
+    det_model_id = as.integer(daily_analysis_result$det_model_id),
     taxonomy_id = as.integer(daily_analysis_result$taxonomy_id),
-    taxonomy_count = as.integer(daily_analysis_result$taxonomy_count),
-    avg_confidence = as.numeric(daily_analysis_result$avg_confidence),
+    event_count = as.integer(daily_analysis_result$event_count),
+    total_event_duration = as.difftime(
+      daily_analysis_result$total_event_duration$total_seconds() / 60, units = "mins"
+    ),
+    most_active_event_id = optional_id(daily_analysis_result$most_active_event_id),
+    most_busy_event_id = optional_id(daily_analysis_result$most_busy_event_id),
     stringsAsFactors = FALSE
   )
 }
