@@ -20,13 +20,21 @@ register_heatmap_server <- function(input, output, session, state) {
     )
   })
 
+  map_display <- reactive({
+    if (is.null(input$time_display)) "daily" else input$time_display
+  })
+
+  year_days <- reactive(map_days[format(map_days, "%Y") %in% input$time_year])
+  month_days <- reactive(year_days()[format(year_days(), "%m") %in% input$time_month])
+  period_days <- reactive(switch(map_display(), monthly = month_days(), yearly = year_days(), NULL))
+
  # when show heatmap is true (on the heatmap view not KPI view etc), react to the users inputs changing amongst other places in current_heatmap_filter_settings
   heatmap_view_state <- reactive({
     tryCatch({
       metric <- selected_heatmap_metric(input$heatmap_metric)
       camera_logs <- state$camera_day_logs()
       display_grid <- if (nrow(camera_logs) > 0) {
-        map_snapshot(input$time_slider, metric, current_heatmap_filter_settings(), camera_logs)
+        map_snapshot(input$time_slider, metric, current_heatmap_filter_settings(), camera_logs, period_days())
       } else camera_logs
       list(
         metric = metric,
@@ -55,11 +63,19 @@ register_heatmap_server <- function(input, output, session, state) {
 
 # Manage currently selected camera by it's ID
   observeEvent(input$heatmap_map_shape_click, {
+    if (map_display() != "daily") {
+      showNotification("Switch to Daily to inspect camera images.", id = "daily-camera-inspector")
+      return()
+    }
     camera_name <- input$heatmap_map_shape_click$id
     if (!is.null(camera_name)) {
       state$selected_camera_name(camera_name)
       state$selected_image_index(1)
     }
+  })
+
+  observeEvent(map_display(), {
+    if (map_display() != "daily") state$selected_camera_name(NULL)
   })
 
   observeEvent(input$heatmap_map_render_status, {
@@ -71,27 +87,28 @@ register_heatmap_server <- function(input, output, session, state) {
   })
 
   observeEvent(input$time_slider, {
+    req(map_display() == "daily")
     selected_day <- selected_map_day(input$time_slider)
     updateSelectInput(session, "time_year", selected = format(selected_day, "%Y"))
     updateSelectInput(session, "time_month", selected = format(selected_day, "%m"))
     state$selected_image_index(1)
   })
 
-  observeEvent(list(input$time_year, input$time_month), {
-    req(input$time_year, input$time_month)
-    month_days <- map_days[
-      format(map_days, "%Y") == input$time_year &
-        format(map_days, "%m") == input$time_month
-    ]
-    if (length(month_days) == 0) {
-      return()
-    }
+  observeEvent(input$time_year, {
+    months <- map_month_choices[map_month_choices %in% format(year_days(), "%m")]
+    month <- if (isTRUE(input$time_month %in% months)) input$time_month else head(months, 1L)
+    updateSelectInput(session, "time_month", choices = months, selected = month)
+  })
+
+  observeEvent(list(month_days(), map_display()), {
+    days <- month_days()
+    req(map_display() == "daily", length(days) > 0)
     updateSliderInput(
       session,
       "time_slider",
-      min = min(month_days),
-      max = max(month_days),
-      value = if (selected_map_day(input$time_slider) %in% month_days) selected_map_day(input$time_slider) else min(month_days)
+      min = min(days),
+      max = max(days),
+      value = if (selected_map_day(input$time_slider) %in% days) selected_map_day(input$time_slider) else min(days)
     )
   }, ignoreInit = TRUE)
 
@@ -189,8 +206,11 @@ register_heatmap_server <- function(input, output, session, state) {
   })
 
   output$heatmap_empty_day <- renderUI({
-    req(has_analysis, !selected_map_day(input$time_slider) %in% map_days)
-    div(class = "heatmap-empty-day position-absolute start-50 translate-middle-x text-center", role = "status", "No data for this day")
+    req(has_analysis)
+    days <- if (map_display() == "daily") selected_map_day(input$time_slider) else period_days()
+    req(!any(days %in% map_days))
+    period <- switch(map_display(), monthly = "month", yearly = "year", "day")
+    div(class = "heatmap-empty-day position-absolute start-50 translate-middle-x text-center", role = "status", paste("No data for this", period))
   })
 
   output$heatmap_map_error <- renderUI({

@@ -40,12 +40,21 @@ map_timeline <- function() {
         )
       ),
       if (length(initial_day)) div(
-        class = "timeline-date-controls d-flex align-items-center gap-3",
-        div(class = "timeline-date-field", tags$label(`for` = "time_month", "Month"), selectInput("time_month", NULL, map_month_choices, format(initial_day, "%m"), width = "100px", selectize = FALSE)),
-        div(class = "timeline-date-field", tags$label(`for` = "time_year", "Year"), selectInput("time_year", NULL, map_year_choices, format(initial_day, "%Y"), width = "100px", selectize = FALSE))
+        class = "timeline-date-controls d-flex flex-wrap justify-content-center align-items-center gap-3",
+        conditionalPanel(
+          "input.time_display !== 'yearly'",
+          div(class = "timeline-date-field", tags$label(`for` = "time_month", "Month"), selectInput("time_month", NULL, map_month_choices, format(initial_day, "%m"), width = "100px", selectize = FALSE))
+        ),
+        div(class = "timeline-date-field", tags$label(`for` = "time_year", "Year"), selectInput("time_year", NULL, map_year_choices, format(initial_day, "%Y"), width = "100px", selectize = FALSE)),
+        div(
+          class = "timeline-date-field",
+          tags$label(`for` = "time_display", "Display"),
+          selectInput("time_display", NULL, c(Daily = "daily", Monthly = "monthly", Yearly = "yearly"), width = "110px", selectize = FALSE)
+        )
       )
     ),
-    if (length(initial_day)) div(
+    if (length(initial_day)) conditionalPanel(
+      "!input.time_display || input.time_display === 'daily'",
       class = "global-date-slider",
       `data-analysis-days` = paste(as.integer(map_days), collapse = ","),
       sliderInput(
