@@ -20,7 +20,7 @@ heatmap_view_payload <- function(view) {
         lon2 = as.numeric(row$cell_lon2),
         fill_colour = as.character(row$fill_colour),
         fill_opacity = as.numeric(row$fill_opacity),
-        tooltip = as.character(row$tooltip)
+        tooltip = as.list(row$tooltip[[1]])
       )
     })
   )
