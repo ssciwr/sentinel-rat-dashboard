@@ -2,6 +2,9 @@
 .navbar .nav-link { display: flex; align-items: center; gap: 0.5rem; }
 .bi { flex-shrink: 0; vertical-align: -0.125em; }
 .sentinel-tour { font-family: inherit; border-radius: 10px; }
-.sentinel-tour .shepherd-button { background: var(--bs-primary); color: #10251f; }
+.sentinel-tour .shepherd-title { flex: 1 1 auto; min-width: 0; width: auto; }
+.sentinel-tour.shepherd-has-title .shepherd-content .shepherd-header, .sentinel-tour.shepherd-has-title[data-popper-placement^=bottom] > .shepherd-arrow::before { background: #fff; }
+.sentinel-tour .shepherd-footer .shepherd-button { background: #f4f4f4; border: 1px solid #ccc; color: #333; }
+.sentinel-tour .shepherd-footer .shepherd-button:not(:disabled):hover { background: #e8e8e8; color: #222; }
 .sentinel-tour .shepherd-cancel-icon { color: #10251f; }
 .sentinel-tour button:focus-visible { outline: 2px solid #245c78; outline-offset: 2px; }
