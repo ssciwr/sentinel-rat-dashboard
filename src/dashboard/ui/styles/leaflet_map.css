@@ -1,6 +1,7 @@
 .map-stage { position: relative; height: 100%; min-height: 400px; background: #10251f; container-type: inline-size; }
 #heatmap_map { height: 100%; }
 #heatmap_map .leaflet-tooltip { font-size: 16px; }
+#heatmap_map .heatmap-detection-label { color: #666; }
 .leaflet-tile-pane { filter: saturate(var(--sat-saturation, 0.5)) contrast(var(--sat-contrast, 0.78)) brightness(1.04); }
 .heatmap-view-switcher { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: rgba(12, 14, 16, 0.82); }
 .heatmap-view-label { font-size: 0.75rem; color: rgba(255, 255, 255, 0.7); }

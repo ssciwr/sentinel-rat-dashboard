@@ -64,9 +64,9 @@ heatmap_cells_for_metric <- function(display_grid, metric) {
       fill_opacity = ifelse(metric_has_activity, 0.65, heatmap_fill_opacity(empty_relative, FALSE)),
       tooltip = switch(
         metric,
-        rodent = paste(camera_name, prey_label, sep = " | "),
-        total = paste(camera_name, total_activity_text, prey_label, predator_count_text, sep = " | "),
-        paste(camera_name, predator_label, prey_label, predator_count_text, sep = " | ")
+        rodent = as.list(prey_label),
+        total = Map(c, total_activity_text, prey_label, predator_count_text),
+        Map(c, predator_label, prey_label, predator_count_text)
       )
     )
 }

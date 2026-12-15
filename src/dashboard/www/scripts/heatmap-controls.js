@@ -33,11 +33,26 @@
     sendInput("heatmap_map_render_status", { ok: ok, nonce: Date.now() });
   }
   /* AI-Generated
-   * Creates a text node so camera labels cannot be interpreted as HTML.
+   * Camera tooltip, use camera ID in `tooltip.textContent` and use <small /> for the count of detectiongs
    */
-  function cameraTooltip(text) {
+  function cameraTooltip(camera) {
     var tooltip = document.createElement("span");
-    tooltip.textContent = text;
+    tooltip.textContent = camera.id;
+    camera.tooltip.forEach(function(metricLabel) {
+      tooltip.appendChild(document.createElement("br"));
+      var detection = /^(.* detections:)( .+)$/.exec(metricLabel);
+      if (!detection) {
+        tooltip.appendChild(document.createTextNode(metricLabel));
+        return;
+      }
+      var detail = document.createElement("small");
+      var label = document.createElement("span");
+      label.className = "heatmap-detection-label";
+      label.textContent = detection[1];
+      detail.appendChild(label);
+      detail.appendChild(document.createTextNode(detection[2]));
+      tooltip.appendChild(detail);
+    });
     return tooltip;
   }
   /* AI-Generated
@@ -60,7 +75,7 @@
         weight: 0
       }
     );
-    cell.bindTooltip(cameraTooltip(camera.tooltip), { sticky: true });
+    cell.bindTooltip(cameraTooltip(camera), { sticky: true });
     cell.on("click", function() { selectCamera(camera); });
     layer.addLayer(cell);
   }
