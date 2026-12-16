@@ -1,10 +1,18 @@
 # Support for inspector tool drawing bbxoes on frames etc
 
+# Where the file of an image can be read, NULL if its path is not known. Images in the watch
+# folder are stored with a path relative to it, e.g. "hd-zoo-01/image_20261214T200000Z.jpg";
+# the stored_path of a moved image can be absolute.
+image_file_path <- function(image_path, watch_folder = Sys.getenv("WATCH_FOLDER_DOCKER", unset = "/data/images")) {
+  if (length(image_path) != 1 || is.na(image_path) || !nzchar(image_path)) return(NULL)
+  if (startsWith(image_path, "/")) image_path else file.path(watch_folder, image_path)
+}
+
 # These are mostly AI generated to iterate through images, render them, render BBOXes, with the rendered bbox positions checked.
 camera_frame_image <- function(frame) {
   if ("image_path" %in% names(frame)) {
-    image_path <- frame$image_path
-    if (length(image_path) != 1 || is.na(image_path) || !file.exists(image_path)) return(NULL)
+    image_path <- image_file_path(frame$image_path)
+    if (is.null(image_path) || !file.exists(image_path)) return(NULL)
     return(base64enc::dataURI(file = image_path, mime = mime::guess_type(image_path)))
   }
   "camera-placeholder.png"

@@ -172,6 +172,8 @@ Deleting an image also deletes its results, so they can't be counted again. Each
 
 The dashboard uses the analysis timezone and reads predator/prey roles from `taxonomy.is_predator`
 
+Images are read from the folder in `WATCH_FOLDER_DOCKER` (default `/data/images`), which is the watch folder of `sentinel-rat-pipeline`, since `image_path` is stored relative to it. It must be mounted there and readable for the dashboard.
+
 To support future interoperability should that be needed/should multiple versions of models be present in the database, the `DASHBOARD_DET_MODEL_ID` parameter can be set to control to the model ID to display.
 
 To prevent incorrect System State in the UI, only data from one single model is ever used.
