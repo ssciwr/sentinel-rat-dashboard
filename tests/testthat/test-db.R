@@ -97,19 +97,6 @@ test_that("camera settings preserve the camera ID and status", {
 })
 
 # AI-Generated
-# Read the same camera back after updating its map coordinates.
-test_that("camera settings preserve the camera ID and status", {
-  name <- basename(tempfile("test-camera-"))
-  camera_id <- save_camera_settings(name, 7.001, 81.001, status = "inactive")
-  withr::defer(camera_crud$delete(db_session, camera_id))
-  expect_equal(save_camera_settings(name, -7, 180, camera_id = camera_id), camera_id)
-  cameras <- fetch_camera_settings()
-  camera <- cameras[match(camera_id, cameras$camera_id), ]
-  expect_equal(c(camera$lat, camera$lon), c(-7, 180))
-  expect_equal(c(camera$camera_name, camera$status), c(name, "inactive"))
-})
-
-# AI-Generated
 # Insert the results of two analyzed days inside the test session's transaction.
 # Normally, this would be done by the analysis pipeline,
 # data here is for testing purpose only.
