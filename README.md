@@ -23,6 +23,13 @@ By running this in the CLI (From the R docker image)
 Rscript src/dashboard/create_user.R Rat12
 ```
 
+### Create a user
+By running this in the CLI (From the R docker image)
+
+```bash
+Rscript src/dashboard/create_user.R Rat12
+```
+
 ## Database
 
 ### Data Model

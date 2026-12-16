@@ -32,6 +32,8 @@ RUN echo "options(repos = c(CRAN = '${CRAN}'))" >> /usr/local/lib/R/etc/Rprofile
 
 COPY install.R /tmp/install.R
 RUN Rscript /tmp/install.R
+RUN apt-get update && apt-get install -y --no-install-recommends libpython3.10 \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /srv/shiny-server
 COPY pyproject.toml README.md LICENSE ./
