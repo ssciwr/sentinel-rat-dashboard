@@ -18,10 +18,12 @@ image_annotations <- function(selected_image_id, frame_detections) {
   
   lapply(seq_len(nrow(image_detections)), function(index) {
     detection <- image_detections[index, ]
-    x <- as.numeric(detection$x)
-    y <- as.numeric(detection$y)
-    width <- as.numeric(detection$width)
-    height <- as.numeric(detection$height)
+    # relative to the image size (0 to 1), like in the database; annotation-modal.js
+    # converts them to pixels, since only the browser knows the size of the image
+    x_min <- as.numeric(detection$x_min)
+    y_min <- as.numeric(detection$y_min)
+    x_max <- as.numeric(detection$x_max)
+    y_max <- as.numeric(detection$y_max)
     
     list(
       id = detection$detection_id,
@@ -32,15 +34,15 @@ image_annotations <- function(selected_image_id, frame_detections) {
       target = list(selector = list(
         type = "RECTANGLE",
         geometry = list(
-          x = x,
-          y = y,
-          w = width,
-          h = height,
+          x = x_min,
+          y = y_min,
+          w = x_max - x_min,
+          h = y_max - y_min,
           bounds = list(
-            minX = x,
-            minY = y,
-            maxX = x + width,
-            maxY = y + height
+            minX = x_min,
+            minY = y_min,
+            maxX = x_max,
+            maxY = y_max
           )
         )
       )),
@@ -73,10 +75,10 @@ preview_bbox_tags <- function(selected_image_id, frame_detections) {
       class = "preview-bbox",
       style = sprintf(
         "left: %.3f%%; top: %.3f%%; width: %.3f%%; height: %.3f%%;",
-        detection$x / 960 * 100,
-        detection$y / 540 * 100,
-        detection$width / 960 * 100,
-        detection$height / 540 * 100
+        detection$x_min * 100,
+        detection$y_min * 100,
+        (detection$x_max - detection$x_min) * 100,
+        (detection$y_max - detection$y_min) * 100
       ),
       tags$span(class = "preview-bbox-label", paste(detection$label, origin, sep = " | "))
     )

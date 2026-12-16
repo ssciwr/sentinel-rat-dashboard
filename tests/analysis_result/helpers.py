@@ -21,7 +21,7 @@ from dashboard.db.analysis_result import day_bounds
 
 TZ = "Europe/Berlin"
 DAY = date(2026, 10, 1)
-BBOX = {"x": 10, "y": 10, "width": 20, "height": 20}
+BBOX = {"x_min": 0.1, "y_min": 0.1, "x_max": 0.3, "y_max": 0.3}
 
 _image_number = count()
 

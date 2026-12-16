@@ -181,10 +181,10 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
     }
     bbox <- payload$bbox
     bbox_summary <- NULL
-    bbox_coordinates <- unlist(bbox[c("x0", "y0", "x1", "y1")], use.names = FALSE) # send always x0/x1/y0/y1 form for clarity
+    bbox_coordinates <- unlist(bbox[c("x_min", "y_min", "x_max", "y_max")], use.names = FALSE) # relative to the image size (0 to 1)
     if (is.numeric(bbox_coordinates) && length(bbox_coordinates) == 4 && all(is.finite(bbox_coordinates))) {
       bbox_summary <- sprintf(
-        "bbox: (%s, %s)–(%s, %s)",
+        "bbox: (%.3f, %.3f)–(%.3f, %.3f)",
         bbox_coordinates[1],
         bbox_coordinates[2],
         bbox_coordinates[3],

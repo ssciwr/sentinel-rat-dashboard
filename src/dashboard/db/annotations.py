@@ -30,14 +30,24 @@ class AnnotationSave(TypedDict):
     analysis_warning: bool
 
 
-def _annotation_bbox(coordinates: dict[str, float]) -> dict[str, float]:
+# corners of a bounding box, relative to the image size (0 to 1); the format in which
+# sentinel-rat-pipeline stores the boxes of the models
+BBOX_KEYS = ("x_min", "y_min", "x_max", "y_max")
 
-    x0, y0, x1, y1 = (coordinates[key] for key in ("x0", "y0", "x1", "y1"))
-    if not all(isfinite(value) for value in (x0, y0, x1, y1)):
+
+def _annotation_bbox(coordinates: dict[str, float]) -> dict[str, float]:
+    """Return the box of the editor in the stored format.
+    Raises ValueError if it is empty or not inside the image."""
+
+    bbox = {key: float(coordinates[key]) for key in BBOX_KEYS}
+    if not all(isfinite(value) for value in bbox.values()):
         raise ValueError("Box coordinates must be finite.")
-    if x0 < 0 or y0 < 0 or x1 <= x0 or y1 <= y0:
+    if not (
+        0 <= bbox["x_min"] < bbox["x_max"] <= 1
+        and 0 <= bbox["y_min"] < bbox["y_max"] <= 1
+    ):
         raise ValueError("A box must have positive dimensions inside the image.")
-    return {"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0}
+    return bbox
 
 
 def _save_species(

@@ -24,7 +24,7 @@ from .helpers import (
     detection_totals,
 )
 
-CORNERS = {"x0": 12, "y0": 18, "x1": 42, "y1": 58}
+CORNERS = {"x_min": 0.12, "y_min": 0.18, "x_max": 0.42, "y_max": 0.58}
 
 
 def correction_count(session, correction_model):
@@ -67,7 +67,7 @@ def test_repeated_edits_update_the_existing_correction(editor, event_type):
     correction = editor.session.scalar(select(DetectionCorrection))
     assert saved["target_id"] == str(editor.detection.id)
     assert editor.count(DetectionCorrection) == 1
-    assert correction.corrected_bbox == {"x": 12, "y": 18, "width": 30, "height": 40}
+    assert correction.corrected_bbox == CORNERS
     assert editor.detection.bbox == BBOX
 
 
@@ -129,11 +129,22 @@ def test_unknown_species_rolls_back_an_added_box(editor):
     assert editor.detection.bbox == BBOX
 
 
-@pytest.mark.parametrize("invalid_x", [-1, float("inf"), float("nan"), 43])
-def test_invalid_box_does_not_change_saved_data(editor, invalid_x):
-    """AI-Generated. Reject reversed, negative, and nonfinite coordinates."""
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"x_min": -0.1},
+        {"x_min": float("inf")},
+        {"x_min": float("nan")},
+        {"x_min": 0.43},
+        {"y_max": 1.1},
+        # pixels instead of coordinates relative to the image size
+        {"x_min": 12, "y_min": 18, "x_max": 42, "y_max": 58},
+    ],
+)
+def test_invalid_box_does_not_change_saved_data(editor, invalid):
+    """AI-Generated. Reject reversed, nonfinite, and outside coordinates."""
     with pytest.raises(ValueError):
-        editor.save(event_type="bbox_edited", bbox=CORNERS | {"x0": invalid_x})
+        editor.save(event_type="bbox_edited", bbox=CORNERS | invalid)
     assert editor.count(DetectionCorrection) == 0
     assert editor.count(ClassificationCorrection) == 0
     assert editor.detection.bbox == BBOX
@@ -169,7 +180,7 @@ def test_deleted_images_warning_still_saves_the_correction(editor):
     with patch.object(recompute, "recompute_for_image", side_effect=error):
         saved = editor.save(event_type="species_changed")
     assert saved["analysis_warning"] is True
-    assert editor.session.scalar(select(DetectionCorrection)).corrected_bbox["x"] == 12
+    assert editor.session.scalar(select(DetectionCorrection)).corrected_bbox == CORNERS
     assert (
         editor.session.scalar(select(ClassificationCorrection)).corrected_taxonomy_id
         == editor.setup.mouse.id
@@ -190,6 +201,9 @@ def test_image_detections_include_model_and_added_boxes(editor):
     )
     assert added_row["detection_id"] == added["target_id"]
     assert (added_row["label"], added_row["origin_type"]) == ("Mus musculus", "human")
+    # both in the format in which sentinel-rat-pipeline stores the boxes
+    assert {key: model_row[key] for key in BBOX} == BBOX
+    assert {key: added_row[key] for key in CORNERS} == CORNERS
 
 
 # Mark a model box removed using its original coordinates and omit it on reload.

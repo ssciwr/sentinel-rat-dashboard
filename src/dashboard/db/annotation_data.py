@@ -12,6 +12,7 @@ from .analysis_result import (
     _latest,
     day_bounds,
 )
+from .annotations import BBOX_KEYS
 from .data_model import (
     DetectionCorrection,
     ImageCapture,
@@ -68,10 +69,8 @@ def _image_detections(
                 "origin_name": source.user.username
                 if corrected
                 else source.ml_model.name,
-                "x": bbox["x"],
-                "y": bbox["y"],
-                "width": bbox["width"],
-                "height": bbox["height"],
+                # corners relative to the image size (0 to 1), see BBOX_KEYS
+                **{key: bbox[key] for key in BBOX_KEYS},
             }
         )
     return detection_rows

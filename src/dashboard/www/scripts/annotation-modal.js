@@ -23,14 +23,44 @@
   
 	function withSpecies(annotation, species) { return Object.assign({}, annotation, { properties: Object.assign({}, annotation.properties, { Species: species }) }); }
   
-	function save() { if (state.annotator && state.frame) state.annotations[state.frame.image_id] = state.annotator.getAnnotations(); }
+  // Claude generated
+  // Shiny and state.annotations use box coordinates relative to the image size (0 to 1), like the
+  // database; Annotorious uses pixels of the original image. Convert between the two.
+  function scaleBoxes(annotations, scaleX, scaleY) {
+    return (annotations || []).map(function (annotation) {
+      var box = bboxCoordinates(annotation);
+      if (!box) return annotation;
+      var bounds = { minX: box.x_min * scaleX, minY: box.y_min * scaleY, maxX: box.x_max * scaleX, maxY: box.y_max * scaleY };
+      var selector = Object.assign({}, annotation.target.selector, { geometry: Object.assign({}, annotation.target.selector.geometry, {
+        x: bounds.minX, y: bounds.minY, w: bounds.maxX - bounds.minX, h: bounds.maxY - bounds.minY, bounds: bounds
+      }) });
+      return Object.assign({}, annotation, { target: Object.assign({}, annotation.target, { selector: selector }) });
+    });
+  }
+  function toPixels(annotations) {
+    var image = byId('annotation_image');
+    return scaleBoxes(annotations, image.naturalWidth, image.naturalHeight);
+  }
+  function toRelative(annotations) {
+    var image = byId('annotation_image');
+    return scaleBoxes(annotations, 1 / image.naturalWidth, 1 / image.naturalHeight);
+  }
+  // The box of an annotation from Annotorious, relative to the image size and cut at its edges.
+  function relativeBox(annotation) {
+    var box = annotation && bboxCoordinates(toRelative([annotation])[0]);
+    if (!box) return null;
+    Object.keys(box).forEach(function (key) { box[key] = Math.min(Math.max(box[key], 0), 1); });
+    return box;
+  }
+
+	function save() { if (state.annotator && state.frame) state.annotations[state.frame.image_id] = toRelative(state.annotator.getAnnotations()); }
   function sendDetectionChange(eventType, annotation) {
     save();
     if (!window.Shiny || !state.frame) return;
     sendInput('detection_annotation_changed', {
       event_type: eventType,
       detection_id: annotation ? annotation.id : null,
-      bbox: bboxCoordinates(annotation),
+      bbox: relativeBox(annotation),
       annotations: state.annotations[state.frame.image_id],
       image_id: state.frame.image_id,
       species: annotation ? speciesOf(annotation) : ''
@@ -42,14 +72,17 @@
     var geometry = annotation && annotation.target && annotation.target.selector && annotation.target.selector.geometry;
     if (!geometry) return null;
     var bounds = geometry.bounds;
-    if (bounds) return { x0: bounds.minX, x1: bounds.maxX, y0: bounds.minY, y1: bounds.maxY };
-    return { x0: geometry.x, x1: geometry.x + geometry.w, y0: geometry.y, y1: geometry.y + geometry.h };
+    if (bounds) return { x_min: bounds.minX, y_min: bounds.minY, x_max: bounds.maxX, y_max: bounds.maxY };
+    return { x_min: geometry.x, y_min: geometry.y, x_max: geometry.x + geometry.w, y_max: geometry.y + geometry.h };
   }
 
   function saveMovedBox(annotation) {
     if (!state.editable || !annotation) return;
     var previous = state.annotations[state.frame.image_id].find(function (box) { return box.id === annotation.id; });
-    if (previous && JSON.stringify(bboxCoordinates(previous)) !== JSON.stringify(bboxCoordinates(annotation))) {
+    if (!previous) return;
+    var before = bboxCoordinates(previous), after = relativeBox(annotation);
+    // the conversion to pixels and back can change the last digits of a box that was not moved
+    if (before && after && Object.keys(before).some(function (key) { return Math.abs(before[key] - after[key]) > 1e-6; })) {
       sendDetectionChange('bbox_edited', annotation);
     }
   }
@@ -75,7 +108,7 @@
     });
     state.annotator = annotator;
     state.annotator.setDrawingTool('rectangle');
-    state.annotator.setAnnotations(state.annotations[state.frame.image_id] || state.frame.annotations || []);
+    state.annotator.setAnnotations(toPixels(state.annotations[state.frame.image_id] || state.frame.annotations));
     state.annotator.on('selectionChanged', setSelection);
     state.annotator.on('createAnnotation', function (annotation) {
       var next = withSpecies(annotation, byId('annotation_species').value);
@@ -159,7 +192,7 @@
   function restoreAnnotations(payload) {
     state.annotations[payload.image_id] = payload.annotations || [];
     if (!state.frame || state.frame.image_id !== payload.image_id || !state.annotator) return;
-    state.annotator.setAnnotations(state.annotations[payload.image_id]);
+    state.annotator.setAnnotations(toPixels(state.annotations[payload.image_id]));
     setSelection([]);
   }
 	// Wait for window.Shiny before registering message handlers, retrying every 50ms.

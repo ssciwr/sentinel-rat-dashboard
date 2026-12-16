@@ -11,7 +11,7 @@ correction_server <- function(input, output, session) {
     image_path = dashboard_test_image
   ))
   detections <- data.frame(
-    image_id = "1", detection_id = "1", x = 10, y = 20, width = 80, height = 60,
+    image_id = "1", detection_id = "1", x_min = 0.1, y_min = 0.2, x_max = 0.4, y_max = 0.5,
     label = "Rattus rattus", confidence = 0.9, origin_type = "model", origin_name = "Test model"
   )
   map_snapshot <- function(value, camera_logs = NULL) {
@@ -77,6 +77,8 @@ test_that("the image preview shows the time, date, and image position in order",
     expect_equal(xml2::xml_text(image_details), c("Recorded at 08:30 UTC · 2026-09-01", "Image 1/1"))
     expect_length(xml2::xml_find_all(frame, '//div[@class="camera-controls"]/following-sibling::div[@id="camera_editor_button"]'), 1)
     expect_no_match(output$camera_image_panel$html, "1 detection")
+    box <- xml2::xml_find_first(frame, '//div[@class="preview-bbox"]')
+    expect_equal(xml2::xml_attr(box, "style"), "left: 10.000%; top: 20.000%; width: 30.000%; height: 30.000%;")
     expect_no_match(output$camera_image_panel$html, 'id="(next|prev)_camera_image"')
   })
 })

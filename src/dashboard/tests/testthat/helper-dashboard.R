@@ -24,7 +24,7 @@ dashboard_test_annotations <- list(
   detections = data.frame(
     detection_id = "1", image_id = "1", label = "Rattus rattus", genus_detected = "Rattus",
     confidence = 0.9, origin_type = "machine", origin_name = "Test model",
-    x = 10, y = 20, width = 80, height = 60
+    x_min = 0.1, y_min = 0.2, x_max = 0.4, y_max = 0.5
   ),
   species = c("Rattus rattus", "Pavo cristatus")
 )
