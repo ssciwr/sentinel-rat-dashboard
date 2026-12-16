@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 
+from dashboard.db import daily_analysis_result_crud
 from dashboard.db import event as event_module
 from dashboard.db.event import parse_seconds
 
@@ -58,6 +59,9 @@ def test_images_close_in_time_form_one_event(get_session, setup):
             at(20),  # the event with the highest MaxN
         )
     }
+    # both events count the same, although the first one has more detections
+    (result,) = daily_analysis_result_crud.select(get_session)
+    assert result.avg_confidence == pytest.approx((4.4 / 6 + 0.5) / 2)
 
 
 def test_gap_is_measured_between_images_of_the_species(get_session, setup):

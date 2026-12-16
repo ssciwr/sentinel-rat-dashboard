@@ -269,7 +269,7 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
                 settings_modal_link("camera_edit_open", sentinel_icon("pencil"), class = "btn inspector-edit flex-shrink-0", title = "Edit camera")
               ),
               div(class = "d-flex flex-wrap align-items-center gap-1",
-                span(class = "small", sprintf("%.0f Detections", camera$total_activity)),
+                span(class = "small", sprintf("%.0f Events", camera$total_activity)),
                 span(class = "badge bg-light text-dark fw-normal", sprintf("Prey: %.0f", camera$rodent_activity)),
                 span(class = "badge bg-light text-dark fw-normal", sprintf("Predator: %.0f", camera$predator_count))
               )

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from statistics import fmean
 
 from geoalchemy2 import Geometry
 from sqlalchemy import (
@@ -768,6 +769,13 @@ class DailyAnalysisResult(Base):
 
     most_active_event = relationship("Event", foreign_keys=[most_active_event_id])
     most_busy_event = relationship("Event", foreign_keys=[most_busy_event_id])
+
+    @property
+    def avg_confidence(self) -> float:
+        """Average of the avg_confidence of the events. Every event counts the same,
+        however many images it has."""
+
+        return fmean(event.avg_confidence for event in self.events)
 
 
 class Event(Base):

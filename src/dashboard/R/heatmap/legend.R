@@ -27,7 +27,7 @@ heatmap_legend_ui <- function(metric, display_grid = NULL) {
     div(class = "heatmap-legend-title mb-2", title),
     div(class = "pressure-legend-scale", style = paste0("background: linear-gradient(90deg, ", gradient, ");")),
     div(class = "d-flex justify-content-between small mt-1", lapply(seq_along(examples), function(index) span(round(examples[index])))),
-    div(class = "small heatmap-legend-note mt-1", "detections"),
+    div(class = "small heatmap-legend-note mt-1", "events"),
     div(class = "d-flex align-items-center gap-2 small mt-3", span(class = "heatmap-empty-key"), "No activity")
   )
 }

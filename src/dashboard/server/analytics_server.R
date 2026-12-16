@@ -11,11 +11,11 @@ register_analytics_server <- function(output) {
   })
 
   output$ratPlot <- renderPlotly({
-    plot_daily_metric(activity_logs, "rat_count", "Rodent abundance", "#dd4b39", "Rodent detections")
+    plot_daily_metric(activity_logs, "rat_count", "Rodent abundance", "#dd4b39", "Rodent events")
   })
 
   output$otherPlot <- renderPlotly({
-    plot_daily_metric(activity_logs, "other_count", "Non-target activity", "#d8c56f", "Non-target detections")
+    plot_daily_metric(activity_logs, "other_count", "Non-target activity", "#d8c56f", "Non-target events")
   })
 
   output$predPlot <- renderPlotly({
@@ -30,7 +30,7 @@ register_analytics_server <- function(output) {
       layout(
         dragmode = "pan",
         xaxis = timeline_xaxis("Time", activity_logs$date),
-        yaxis = list(title = "Detections"),
+        yaxis = list(title = "Events"),
         yaxis2 = list(title = "Predator share (%)", overlaying = "y", side = "right", range = c(0, 100)),
         legend = list(orientation = "h", x = 0, y = 1.12)
       ) %>%

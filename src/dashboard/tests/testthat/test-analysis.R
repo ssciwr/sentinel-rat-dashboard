@@ -18,7 +18,7 @@ analysis_examples <- data.frame(
   det_model_id = c(10L, 10L, 10L, 20L, 10L, 10L),
   role = c("prey", "predator", "not assessed", "prey", "prey", "prey"),
   start_time = as.POSIXct(c(rep("2026-09-30 18:30:00", 5), "2026-10-01 18:30:00"), tz = "UTC"),
-  taxonomy_count = c(2L, 1L, 4L, 200L, 3L, 5L),
+  event_count = c(2L, 1L, 4L, 200L, 3L, 5L),
   avg_confidence = c(0.9, 0.8, 0.5, 0.9, 0.6, 0.4)
 )
 analysis_cameras <- data.frame(camera_id = 1:2, camera_name = c("CAM01", "CAM02"))
@@ -30,7 +30,7 @@ test_that("multiple detection models require an explicit selection", {
   expect_error(select_analysis_model(analysis_examples, ""), "DASHBOARD_DET_MODEL_ID")
   expect_equal(unique(selected$det_model_id), 10L)
   expect_equal(nrow(selected), 5)
-  expect_false(200L %in% selected$taxonomy_count)
+  expect_false(200L %in% selected$event_count)
 })
 
 # AI-Generated
@@ -40,7 +40,7 @@ test_that("model selection respects configuration and single-model datasets", {
   configured <- select_analysis_model(analysis_examples)
   single_model <- select_analysis_model(analysis_examples[analysis_examples$det_model_id == 10L, ], "")
   expect_equal(unique(configured$det_model_id), 20L)
-  expect_equal(configured$taxonomy_count, 200L)
+  expect_equal(configured$event_count, 200L)
   expect_equal(unique(single_model$det_model_id), 10L)
 })
 
@@ -137,13 +137,18 @@ test_that("empty analysis inputs do not fabricate observations", {
 # AI-Generated
 # Preserve the model and stored values while converting Python analysis rows.
 test_that("daily result conversion retains the detection model", {
-  record <- list(id = 1L, camera_id = 1L, det_model_id = 10L, taxonomy_id = 3L,
-    start_time = analysis_examples$start_time[1], end_time = analysis_examples$start_time[1] + 86400,
-    taxonomy_count = 2L, avg_confidence = 0.9)
+  day_start <- analysis_examples$start_time[1]
+  record <- list(id = 1L, det_model_id = 10L, taxonomy_id = 3L,
+    analysis_day = list(camera_id = 1L, start_time = day_start),
+    event_count = 2L, avg_confidence = 0.7,
+    total_event_duration = list(total_seconds = function() 90),
+    most_active_event_id = 5L, most_busy_event_id = NULL)
   converted <- daily_analysis_result_to_row(record)
   expect_identical(converted$det_model_id, 10L)
-  expect_identical(converted$taxonomy_count, 2L)
-  expect_equal(as.numeric(converted$start_time), as.numeric(record$start_time))
+  expect_identical(converted$camera_id, 1L)
+  expect_identical(converted$event_count, 2L)
+  expect_equal(converted$avg_confidence, 0.7)
+  expect_equal(as.numeric(converted$start_time), as.numeric(day_start))
 })
 
 # AI-Generated

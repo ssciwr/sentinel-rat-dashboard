@@ -153,11 +153,12 @@ daily_analysis_result_to_row <- function(daily_analysis_result) {
   data.frame(
     id = as.integer(daily_analysis_result$id),
     camera_id = as.integer(analysis_day$camera_id),
-    start_time = reticulate::py_to_r(analysis_day$start_time),
+    start_time = analysis_day$start_time,
     # counts of different detection models must not be summed
     det_model_id = as.integer(daily_analysis_result$det_model_id),
     taxonomy_id = as.integer(daily_analysis_result$taxonomy_id),
     event_count = as.integer(daily_analysis_result$event_count),
+    avg_confidence = as.numeric(daily_analysis_result$avg_confidence),
     total_event_duration = as.difftime(
       daily_analysis_result$total_event_duration$total_seconds() / 60, units = "mins"
     ),

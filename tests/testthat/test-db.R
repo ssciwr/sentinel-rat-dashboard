@@ -99,7 +99,8 @@ insert_daily_results <- function(session) {
     ), test_model AS (
       INSERT INTO ml_model (name, task) VALUES ('Model 1', 'detection') RETURNING id
     ), test_taxonomy AS (
-      INSERT INTO taxonomy (genus, species) VALUES ('Rattus', 'rattus') RETURNING id
+      INSERT INTO taxonomy (genus, species, is_predator)
+      VALUES ('Rattus', 'rattus', false) RETURNING id
     ), test_day AS (
       INSERT INTO analysis_day (camera_id, start_time, det_threshold, clas_threshold, image_count)
       SELECT test_camera.id, start_time, 0.5, 0.6, 20
@@ -145,6 +146,7 @@ test_that("fetch_analyses converts results and orders the newest first", {
   camera_id <- camera_crud$select(session)[[1]]$id
   expected_start <- as.POSIXct(c("2024-01-02 12:00", "2024-01-01 12:00"), tz = "UTC")
   expect_equal(analyses$event_count, c(2L, 1L))
+  expect_equal(analyses$avg_confidence, c(0.85, 0.85))
   expect_s3_class(analyses$start_time, "POSIXct")
   expect_equal(as.numeric(analyses$start_time), as.numeric(expected_start))
   expect_equal(analyses$camera_id, rep(camera_id, 2))

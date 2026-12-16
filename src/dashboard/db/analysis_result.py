@@ -389,6 +389,20 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
     def __init__(self):
         super().__init__(DailyAnalysisResult)
 
+    def select(self, session: Session) -> list[DailyAnalysisResult]:
+        """Return all rows ordered by primary key, with their analysis days and events
+        loaded at once, since the dashboard reads them for every row."""
+
+        statement = (
+            select(DailyAnalysisResult)
+            .options(
+                selectinload(DailyAnalysisResult.analysis_day),
+                selectinload(DailyAnalysisResult.events),
+            )
+            .order_by(DailyAnalysisResult.id)
+        )
+        return list(session.scalars(statement).all())
+
     def compute_daily_results(
         self,
         session: Session,
