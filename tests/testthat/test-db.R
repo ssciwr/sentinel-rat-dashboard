@@ -59,6 +59,20 @@ test_that("fetch_analyses returns an empty data frame before results are added",
   expect_s3_class(analyses, "data.frame")
   expect_equal(nrow(analyses), 0L)
   expect_equal(ncol(analyses), 0L)
+  expect_null(analysis_rows_with_species())
+})
+
+# AI-Generated
+# Read the same camera back after updating its map coordinates.
+test_that("camera settings preserve the camera ID and status", {
+  name <- basename(tempfile("test-camera-"))
+  camera_id <- save_camera_settings(name, 7.001, 81.001, status = "inactive")
+  withr::defer(camera_crud$delete(db_session, camera_id))
+  expect_equal(save_camera_settings(name, -7, 180, camera_id = camera_id), camera_id)
+  cameras <- fetch_camera_settings()
+  camera <- cameras[match(camera_id, cameras$camera_id), ]
+  expect_equal(c(camera$lat, camera$lon), c(-7, 180))
+  expect_equal(c(camera$camera_name, camera$status), c(name, "inactive"))
 })
 
 # AI-Generated
@@ -72,7 +86,8 @@ insert_daily_counts <- function(session) {
     ), test_model AS (
       INSERT INTO ml_model (name, task) VALUES ('Model 1', 'detection') RETURNING id
     ), test_taxonomy AS (
-      INSERT INTO taxonomy (genus, species) VALUES ('Rattus', 'rattus') RETURNING id
+      INSERT INTO taxonomy (genus, species, is_predator)
+      VALUES ('Rattus', 'rattus', FALSE) RETURNING id
     )
     INSERT INTO daily_analysis_result (
       camera_id, det_model_id, taxonomy_id, start_time, end_time,
@@ -98,4 +113,15 @@ test_that("fetch_analyses converts results and orders the newest first", {
   expect_equal(as.numeric(analyses$start_time), as.numeric(expected_start))
   expect_equal(as.numeric(analyses$end_time), as.numeric(expected_start + 86400))
   expect_equal(analyses$avg_confidence, c(0.80, 0.85))
+})
+
+# Pair each daily count with its taxonomy label.
+test_that("daily analyses retain species labels", {
+  session <- create_db_session()
+  withr::defer(session$close())
+  insert_daily_counts(session)
+  by_species <- analysis_rows_with_species(session)
+  expect_equal(nrow(by_species), 2L)
+  expect_equal(by_species$species_label, rep("Rattus rattus", 2))
+  expect_equal(by_species$role, rep("prey", 2))
 })

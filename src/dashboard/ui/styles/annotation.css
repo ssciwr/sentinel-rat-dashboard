@@ -1,0 +1,157 @@
+      .tab-pane[data-value="spatial"] {
+        position: relative;
+      }
+      .annotation-modal,
+      #camera-settings .modal-content:has(#settings_login-auth-mod) {
+        background: #ffffff;
+        color: #26323d;
+      }
+      #settings_login-auth-mod .form-control {
+        background: #ffffff;
+        border-color: #87968d;
+        color: #26323d;
+      }
+      #settings_login-auth-mod > div[style="height: 70px;"] {
+        display: none;
+      }
+      .annotation-modal {
+        position: absolute;
+        inset: 0;
+        z-index: 3000;
+        display: none;
+      }
+      .annotation-modal.is-open {
+        display: flex;
+      }
+      .annotation-modal-shell {
+        width: 100%;
+        min-height: 100%;
+        display: grid;
+        grid-template-rows: auto auto minmax(0, 1fr);
+      }
+      .annotation-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        padding: 24px 28px;
+      }
+      .annotation-identity {
+        flex: 1 1 180px;
+        min-width: 0;
+      }
+      .annotation-title {
+        min-width: 0;
+        overflow: hidden;
+        color: #26323d;
+        font-size: 14px;
+        font-weight: 700;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .annotation-frame-id {
+        min-width: 0;
+        overflow: hidden;
+        color: #60736a;
+        font-family: monospace;
+        font-size: 12px;
+        font-weight: 700;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .annotation-species-field {
+        flex: 1 1 250px;
+        max-width: 460px;
+      }
+      .annotation-species-field select {
+        min-width: 0;
+        height: 36px;
+        border: 1px solid rgba(96, 115, 106, 0.24);
+        border-radius: 7px;
+        background: #f7f9fa;
+        color: #26323d;
+        font-size: 15px;
+      }
+      .annotation-toolbar .btn {
+        flex-shrink: 0;
+      }
+      .annotation-toolbar .btn[hidden] {
+        display: none;
+      }
+      #annotation_delete {
+        background: rgba(232, 147, 163, 0.2);
+        border-color: #e6a3b2;
+        color: #9b1230;
+      }
+      #annotation_delete:hover,
+      #annotation_delete:focus-visible {
+        background: crimson;
+        border-color: crimson;
+        color: #ffffff;
+      }
+      .annotation-status {
+        min-height: 28px;
+        padding: 6px 12px;
+        background: #eef2f5;
+        color: #687987;
+        font-size: 12px;
+      }
+      .annotation-stage {
+        position: relative;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        container-type: size;
+      }
+      .annotation-stage img {
+        max-width: 100cqw;
+        max-height: 100cqh;
+        background: #172826;
+      }
+      .annotation-loading {
+        display: none;
+      }
+      .annotation-stage[aria-busy="true"] .annotation-loading {
+        display: block;
+      }
+      #annotation_modal .a9s-inner {
+        fill: rgba(255, 255, 255, 0.3);
+        stroke: #000000;
+        stroke-width: 2px;
+      }
+      #annotation_modal .a9s-annotation.selected .a9s-inner,
+      #annotation_modal .a9s-selection .a9s-inner {
+        stroke-width: 4px;
+      }
+      .annotation-action-badge {
+        position: fixed;
+        z-index: 3300;
+        display: none;
+        min-width: 30px;
+        min-height: 28px;
+        padding: 4px 10px;
+        border: 1px solid rgba(155, 18, 48, 0.28);
+        border-radius: 7px;
+        background: rgba(245, 231, 234, 0.8);
+        color: #9b1230;
+        cursor: pointer;
+        font-weight: 800;
+        line-height: 18px;
+      }
+      .annotation-action-badge.is-visible {
+        display: block;
+      }
+      .annotation-action-badge.is-update,
+      .annotation-action-badge.is-confirm {
+        border-color: rgba(63, 139, 209, 0.34);
+        background: rgba(238, 245, 252, 0.8);
+        color: #2f78ba;
+        font-weight: 700;
+      }
+      .annotation-action-badge.is-incorrect {
+        border-color: rgba(155, 18, 48, 0.28);
+        background: rgba(245, 231, 234, 0.8);
+        color: #9b1230;
+      }

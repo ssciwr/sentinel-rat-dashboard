@@ -3,7 +3,12 @@ CRAN_REPOSITORY <- "https://cran.r-project.org"
 
 packages <- c(
   "shiny",
+  "conductor",
   AUTH_PACKAGES,
+  "bslib",
+  "leaflet",
+  "plotly",
+  "scales",
   "RPostgres",
   "DBI",
   "dplyr",
@@ -23,3 +28,5 @@ install.packages(
 )
 install.packages(AUTH_PACKAGES, repos = CRAN_REPOSITORY)
 
+missing_packages <- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing_packages) > 0) message("Packages that could not be installed: ", paste(missing_packages, collapse = ", "))
