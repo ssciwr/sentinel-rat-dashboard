@@ -97,6 +97,19 @@ test_that("camera settings preserve the camera ID and status", {
 })
 
 # AI-Generated
+# Read the same camera back after updating its map coordinates.
+test_that("camera settings preserve the camera ID and status", {
+  name <- basename(tempfile("test-camera-"))
+  camera_id <- save_camera_settings(name, 7.001, 81.001, status = "inactive")
+  withr::defer(camera_crud$delete(db_session, camera_id))
+  expect_equal(save_camera_settings(name, -7, 180, camera_id = camera_id), camera_id)
+  cameras <- fetch_camera_settings()
+  camera <- cameras[match(camera_id, cameras$camera_id), ]
+  expect_equal(c(camera$lat, camera$lon), c(-7, 180))
+  expect_equal(c(camera$camera_name, camera$status), c(name, "inactive"))
+})
+
+# AI-Generated
 # Insert the results of two analyzed days inside the test session's transaction.
 # Normally, this would be done by the analysis pipeline,
 # data here is for testing purpose only.
@@ -180,7 +193,7 @@ test_that("optional_id maps a missing event id to NA", {
 test_that("daily analyses retain species labels", {
   session <- create_db_session()
   withr::defer(session$close())
-  insert_daily_counts(session)
+  insert_daily_results(session)
   by_species <- analysis_rows_with_species(session)
   expect_equal(nrow(by_species), 2L)
   expect_equal(by_species$species_label, rep("Rattus rattus", 2))

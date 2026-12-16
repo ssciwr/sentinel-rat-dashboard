@@ -170,6 +170,8 @@ Deleting an image also deletes its results, so they can't be counted again. Each
 
 ## Dashboard
 
+The dashboard uses the analysis timezone and reads predator/prey roles from `taxonomy.is_predator`
+
 To support future interoperability should that be needed/should multiple versions of models be present in the database, the `DASHBOARD_DET_MODEL_ID` parameter can be set to control to the model ID to display.
 
 To prevent incorrect System State in the UI, only data from one single model is ever used.

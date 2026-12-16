@@ -21,7 +21,7 @@ from .helpers import (
     add_image,
     at,
     compute,
-    daily_results,
+    detection_totals,
 )
 
 CORNERS = {"x0": 12, "y0": 18, "x1": 42, "y1": 58}
@@ -39,7 +39,8 @@ def editor(get_session, setup):
     """AI-Generated.
     Provide the existing rat-to-mouse example with a classified camera image.
     """
-    image = add_image(get_session, setup, at(9))
+    # after noon, when the analysis day DAY starts
+    image = add_image(get_session, setup, at(13))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.9)])
     payload = {
         "app_user_id": setup.user1.id,
@@ -74,9 +75,11 @@ def test_species_change_rebuilds_daily_counts_and_survives_reopening(editor):
     """AI-Generated. Move a rat count to mouse and read it in a fresh session."""
     compute(editor.session)
     editor.save(event_type="species_changed")
-    last_frame = add_image(editor.session, editor.setup, at(23, 59))
-    add_image(editor.session, editor.setup, at(0, day=DAY + timedelta(days=1)))
-    add_image(editor.session, editor.setup, at(9), camera=editor.setup.camera2)
+    # the analysis day runs from noon to noon
+    next_day = DAY + timedelta(days=1)
+    last_frame = add_image(editor.session, editor.setup, at(11, 59, day=next_day))
+    add_image(editor.session, editor.setup, at(12, day=next_day))
+    add_image(editor.session, editor.setup, at(13), camera=editor.setup.camera2)
     with Session(editor.session.bind) as reopened:
         records = load_annotation_data(
             reopened, editor.image.camera_id, DAY.isoformat()
@@ -89,7 +92,7 @@ def test_species_change_rebuilds_daily_counts_and_survives_reopening(editor):
     assert (
         editor.detection.species_classifications[0].taxonomy_id == editor.setup.rat.id
     )
-    assert list(daily_results(editor.session).values()) == [(1, 1.0)]
+    assert list(detection_totals(editor.session).values()) == [(1, 1.0)]
 
 
 def test_added_detection_can_be_edited_and_removed_without_duplicates(editor):
@@ -110,8 +113,9 @@ def test_added_detection_can_be_edited_and_removed_without_duplicates(editor):
 def test_removing_a_model_detection_clears_its_daily_count(editor):
     """AI-Generated. Remove a counted detection while retaining the original row."""
     compute(editor.session)
+    assert list(detection_totals(editor.session).values()) == [(1, 0.9)]
     editor.save(event_type="bbox_deleted")
-    assert daily_results(editor.session) == {}
+    assert detection_totals(editor.session) == {}
     assert editor.session.scalar(select(DetectionCorrection)).action == "remove"
     assert editor.detection.bbox == BBOX
 
