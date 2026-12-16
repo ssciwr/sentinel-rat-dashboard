@@ -65,7 +65,7 @@ heatmap_cells_for_metric <- function(display_grid, metric) {
       tooltip = switch(
         metric,
         rodent = as.list(prey_label),
-        total = Map(c, total_activity_text, prey_label, predator_count_text),
+        total = Map(c, total_activity_text, prey_label, predator_count_text, other_count_text),
         Map(c, predator_label, prey_label, predator_count_text)
       )
     )

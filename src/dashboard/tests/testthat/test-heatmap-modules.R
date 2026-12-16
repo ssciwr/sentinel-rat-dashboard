@@ -63,3 +63,20 @@ test_that("grouped settings normalize extreme and missing thresholds", {
   expect_equal(settings$rodent_threshold, 0)
   expect_equal(settings$total_threshold, 0)
 })
+
+test_that("total activity includes species that are neither prey nor predator", {
+  logs <- data.frame(
+    camera_id = 1:2, camera_name = c("A", "B"), lat = 6.55, lon = c(80.2, 80.3), date = as.Date("2026-09-01"),
+    rat_count = c(2, 0), predator_count = c(1, 0), other_count = c(1, 3), predator_pressure = c(1 / 3, 0)
+  )
+  days <- as.Date("2026-09-01")
+  snapshot <- map_snapshot(NULL, "total", camera_logs = logs, period_days = days)
+  expect_equal(snapshot$total_activity, c(4, 3))
+  expect_true(all(snapshot$metric_has_activity))
+  expect_identical(
+    heatmap_cells_for_metric(snapshot, "total")$tooltip[[1]],
+    c("Total events: 4", "Prey events: 2", "Predator events: 1", "Non-target events: 1")
+  )
+  # the other views still only show cameras with rodents
+  expect_identical(map_snapshot(NULL, "rodent", camera_logs = logs, period_days = days)$metric_has_activity, c(TRUE, FALSE))
+})

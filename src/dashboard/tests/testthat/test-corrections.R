@@ -15,7 +15,7 @@ correction_server <- function(input, output, session) {
     label = "Rattus rattus", confidence = 0.9, origin_type = "model", origin_name = "Test model"
   )
   map_snapshot <- function(value, camera_logs = NULL) {
-    data.frame(camera_id = 1L, camera_name = "Test camera", rodent_activity = 3L, predator_count = 1L, total_activity = 4L)
+    data.frame(camera_id = 1L, camera_name = "Test camera", rodent_activity = 3L, predator_count = 1L, other_count = 2L, total_activity = 6L)
   }
   selected_map_day <- function(value) as.Date("2026-09-01")
   species_correction <- list(
@@ -89,8 +89,8 @@ test_that("the header shows camera-day totals with separate species badges", {
     inspector <- output$inspector_panel$html
     header <- xml2::xml_find_first(xml2::read_html(inspector), '//div[@class="inspector-header"]')
     badges <- xml2::xml_find_all(header, './/span[contains(@class, "badge bg-light")]')
-    expect_match(xml2::xml_text(header), "4 Events")
-    expect_equal(xml2::xml_text(badges), c("Prey: 3", "Predator: 1"))
+    expect_match(xml2::xml_text(header), "6 Events")
+    expect_equal(xml2::xml_text(badges), c("Prey: 3", "Predator: 1", "Non-target: 2"))
     expect_match(inspector, "Loading camera image")
   })
 })
