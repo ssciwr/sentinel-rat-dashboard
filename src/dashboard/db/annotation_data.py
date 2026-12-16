@@ -20,6 +20,7 @@ from .data_model import (
     SpeciesClassification,
     Taxonomy,
 )
+from .taxonomy import taxon_label
 
 
 class AnnotationData(TypedDict):
@@ -27,16 +28,8 @@ class AnnotationData(TypedDict):
     detections: list[dict[str, str | float]]
 
 
-def _species_label(taxonomy: Taxonomy) -> str:
-    # Convert between the data selector and our backend loaded DB data
-    species = taxonomy.species or ""
-    if species.startswith(taxonomy.genus + " "):
-        return species
-    return f"{taxonomy.genus} {species}".strip()
-
-
 def _image_detections(
-    image: ImageCapture, taxonomies: dict[int, str]
+    image: ImageCapture, taxonomies: dict[int, Taxonomy]
 ) -> list[dict[str, str | float]]:
     detections = []
     for detection in image.object_detections:
@@ -57,13 +50,15 @@ def _image_detections(
     for detection_id, source, (taxonomy_id, confidence) in detections:
         corrected = isinstance(source, DetectionCorrection)
         bbox = source.corrected_bbox if corrected else source.bbox
-        label = taxonomies[taxonomy_id]
+        taxonomy = taxonomies[taxonomy_id]
+        label = taxon_label(taxonomy)
         detection_rows.append(
             {
                 "detection_id": detection_id,
                 "image_id": str(image.id),
                 "label": label,
-                "genus_detected": label.split()[0],
+                # the whole label of a taxon without a genus, e.g. "rodent"
+                "genus_detected": taxonomy.genus or label,
                 "confidence": confidence,
                 "origin_type": "human" if corrected else "machine",
                 "origin_name": source.user.username
@@ -82,8 +77,7 @@ def load_annotation_data(session: Session, camera_id: int, day: str) -> Annotati
         date.fromisoformat(day)
     )  # Match DB format, no real better R type for this without extra boilerplate
     taxonomies = {
-        taxonomy.id: _species_label(taxonomy)
-        for taxonomy in session.scalars(select(Taxonomy))
+        taxonomy.id: taxonomy for taxonomy in session.scalars(select(Taxonomy))
     }
     images = session.scalars(
         select(ImageCapture)
@@ -133,7 +127,6 @@ def load_image_detections(
     if image is None:
         raise ValueError("The image no longer exists.")
     taxonomies = {
-        taxonomy.id: _species_label(taxonomy)
-        for taxonomy in session.scalars(select(Taxonomy))
+        taxonomy.id: taxonomy for taxonomy in session.scalars(select(Taxonomy))
     }
     return _image_detections(image, taxonomies)

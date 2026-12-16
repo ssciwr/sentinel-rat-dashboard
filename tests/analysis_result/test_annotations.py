@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from dashboard.db import taxonomy_crud
 from dashboard.db.analysis_result import DeletedImagesError, daily_analysis_result_crud
 from dashboard.db.annotation_data import load_annotation_data, load_image_detections
 from dashboard.db.annotations import save_annotation
@@ -204,6 +205,19 @@ def test_image_detections_include_model_and_added_boxes(editor):
     # both in the format in which sentinel-rat-pipeline stores the boxes
     assert {key: model_row[key] for key in BBOX} == BBOX
     assert {key: added_row[key] for key in CORNERS} == CORNERS
+
+
+def test_taxon_without_genus_can_be_shown_and_chosen(editor):
+    rodent = taxonomy_crud.add(editor.session, order="rodentia", common_name="rodent")
+    add_detection(editor.session, editor.setup, editor.image, [(rodent, 0.7)])
+    editor.save(event_type="species_changed", species="rodent")
+    rows = load_image_detections(editor.session, editor.image.id)
+    assert [(row["label"], row["genus_detected"]) for row in rows] == [
+        ("rodent", "rodent"),
+        ("rodent", "rodent"),
+    ]
+    correction = editor.session.scalar(select(ClassificationCorrection))
+    assert correction.corrected_taxonomy_id == rodent.id
 
 
 # Mark a model box removed using its original coordinates and omit it on reload.

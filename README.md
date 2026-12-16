@@ -72,17 +72,17 @@ Methods implemented in the CRUD classes are summarized in the following table:
 | Class | add | select | get | filter | update | delete | other methods |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | CRUDBase | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
-| CameraCRUD | ✓ | . | . | . | ✓ | . |  |
+| CameraCRUD | ✓ | . | . | . | ✓ | . | `save_coordinates`,<br> `select_map_rows` |
 | CameraLocationHistoryCRUD | x | . | . | . | x | x | `add_location_change`,<br> `get_by_camera`,<br> `update_valid_to_most_recent_history`,<br> `delete_old_camera_history` |
 | ImageCRUD | ✓ | . | . | . | x | . | `get_images_to_move`,<br> `get_images_by_file_status`,<br> `get_images_in_period`,<br> `mark_image_as_analyzed`,<br> `mark_image_as_moved`,<br> `mark_image_as_missing`,<br> `mark_image_as_restored` |
 | MLModelCRUD | . | . | . | . | . | . |  |
-| ObjectDetectionCRUD | ✓ | . | . | . | x | . |  |
-| TaxonomyCRUD | . | . | . | . | . | . |  |
+| ObjectDetectionCRUD | ✓ | . | . | . | x | . | `top_classification` |
+| TaxonomyCRUD | . | . | . | . | . | . | `labels`,<br> `get_by_label` |
 | SpeciesClassificationCRUD | ✓ | . | . | . | x | . |  |
 | AppUserCRUD | ✓ | . | . | . | ✓ | . | `get_login`, `set_password` |
 | DetectionCorrectionCRUD | ✓ | . | . | . | ✓ | ✓ |  |
 | ClassificationCorrectionCRUD | ✓ | . | . | . | ✓ | ✓ |  |
-| DailyAnalysisResultCRUD | . | . | . | . | . | . | `compute_daily_results`,<br> `get_by_start`,<br> `pending_days`,<br> `recompute_for_image`,<br> `recompute_all`,<br> `commit_with_recompute` |
+| DailyAnalysisResultCRUD | . | ✓ | . | . | . | . | `compute_daily_results`,<br> `get_by_start`,<br> `pending_days`,<br> `recompute_for_image`,<br> `recompute_all`,<br> `commit_with_recompute` |
 | AnalysisDayCRUD | . | . | . | . | . | . | `get_by_start`,<br> `clear_results` |
 | EventCRUD | . | . | . | . | . | . | `get_by_analysis_day` |
 

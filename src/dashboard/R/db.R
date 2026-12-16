@@ -221,7 +221,14 @@ save_camera_settings <- function(name, latitude, longitude, camera_id = NULL, st
 taxonomy_to_row <- function(taxonomy) {
   data.frame(
     taxonomy_id = as.integer(taxonomy$id),
-    species_label = species_label(taxonomy$genus, taxonomy$species),
+    species_label = species_label(
+      taxonomy$genus, taxonomy$species,
+      # only a taxon without a genus is named after its common name or higher rank here
+      common_name = if (is.null(taxonomy$genus)) taxonomy$common_name,
+      higher_ranks = c(
+        taxonomy$family, taxonomy$order, taxonomy$class_name, taxonomy$phylum, taxonomy$kingdom
+      )
+    ),
     role = predator_label(taxonomy$is_predator),
     stringsAsFactors = FALSE
   )

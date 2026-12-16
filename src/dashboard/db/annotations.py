@@ -1,7 +1,7 @@
 from math import isfinite
 from typing import Literal, TypedDict
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .analysis_result import daily_analysis_result_crud
@@ -12,9 +12,9 @@ from .data_model import (
     ImageCapture,
     MLModel,
     ObjectDetection,
-    Taxonomy,
 )
 from .detection import detection_crud
+from .taxonomy import taxonomy_crud
 
 AnnotationEvent = Literal[
     "bbox_created", "bbox_edited", "bbox_deleted", "species_changed"
@@ -56,15 +56,7 @@ def _save_species(
     detection: ObjectDetection | None,
     species: str,
 ) -> None:
-    taxonomy = session.scalar(
-        select(Taxonomy).where(
-            or_(
-                Taxonomy.species == species,
-                func.trim(Taxonomy.genus + " " + func.coalesce(Taxonomy.species, ""))
-                == species,
-            )
-        )
-    )
+    taxonomy = taxonomy_crud.get_by_label(session, species)
     if taxonomy is None:
         raise ValueError("Choose a species from the database.")
     classification = detection_crud.top_classification(detection) if detection else None
