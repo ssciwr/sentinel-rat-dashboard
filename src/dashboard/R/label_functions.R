@@ -12,6 +12,10 @@ predator_count_label <- function(predator_count) {
   paste0("Predator events: ", round(predator_count))
 }
 
+other_count_label <- function(other_count) {
+  paste0("Non-target events: ", round(other_count))
+}
+
 total_activity_label <- function(total_activity) {
   paste0("Total events: ", round(total_activity))
 }

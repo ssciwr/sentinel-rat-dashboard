@@ -271,7 +271,8 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
               div(class = "d-flex flex-wrap align-items-center gap-1",
                 span(class = "small", sprintf("%.0f Events", camera$total_activity)),
                 span(class = "badge bg-light text-dark fw-normal", sprintf("Prey: %.0f", camera$rodent_activity)),
-                span(class = "badge bg-light text-dark fw-normal", sprintf("Predator: %.0f", camera$predator_count))
+                span(class = "badge bg-light text-dark fw-normal", sprintf("Predator: %.0f", camera$predator_count)),
+                span(class = "badge bg-light text-dark fw-normal", sprintf("Non-target: %.0f", camera$other_count))
               )
             ),
             div(

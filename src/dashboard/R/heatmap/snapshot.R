@@ -26,7 +26,7 @@ map_snapshot <- function(value, metric = "rodent", settings = heatmap_filter_set
   camera_logs %>%
     mutate(
       rodent_activity = rat_count,
-      total_activity = calculate_total_activity(rodent_activity, predator_count),
+      total_activity = calculate_total_activity(rodent_activity, predator_count, other_count),
       rodent_relative = if (max(0, rodent_activity) > 0) rodent_activity / max(rodent_activity) else 0,
       relative_activity = if (max(0, total_activity) > 0) total_activity / max(total_activity) else 0,
       predator_relative = predator_pressure,
@@ -45,6 +45,7 @@ map_snapshot <- function(value, metric = "rodent", settings = heatmap_filter_set
       ),
       prey_label = prey_activity_label(rodent_activity),
       predator_count_text = predator_count_label(predator_count),
+      other_count_text = other_count_label(other_count),
       total_activity_text = total_activity_label(total_activity),
       predator_label = predator_pressure_label(predator_pressure),
       predator_heat_colour = ifelse(metric_has_activity, predator_heat_colour(predator_relative), activity_heat_colour_hex)

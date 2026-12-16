@@ -3,8 +3,9 @@ calculate_predator_pressure <- function(rat_count, predator_count) {
   ifelse(rat_count > 0, predator_count / (rat_count + predator_count), 0)
 }
 
-calculate_total_activity <- function(rat_count, predator_count) {
-  rat_count + predator_count
+# Events of all species: rodents, predators and the others (not prey or predator, or not assessed)
+calculate_total_activity <- function(rat_count, predator_count, other_count) {
+  rat_count + predator_count + other_count
 }
 
 # Rescale data to relative activity over time to see it on the same graph (axis independent)
