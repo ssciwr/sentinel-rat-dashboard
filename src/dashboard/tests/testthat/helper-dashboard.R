@@ -6,7 +6,7 @@ dashboard_test_analyses <- data.frame(
   start_time = as.POSIXct(rep(c("2026-09-30 18:30:00", "2026-10-01 18:30:00"), each = 6), tz = "UTC"),
   species_label = rep(c("Rattus rattus", "Pavo cristatus"), 6),
   role = rep(c("prey", "predator"), 6),
-  taxonomy_count = c(3L, 1L, 0L, 0L, 2L, 3L, 4L, 1L, 0L, 0L, 1L, 3L), avg_confidence = 0.9
+  event_count = c(3L, 1L, 0L, 0L, 2L, 3L, 4L, 1L, 0L, 0L, 1L, 3L), avg_confidence = 0.9
 )
 dashboard_test_cameras <- data.frame(
   camera_id = 1:3, camera_name = c("CAM01", "CAM02", "CAM03"),
@@ -24,7 +24,7 @@ dashboard_test_annotations <- list(
   detections = data.frame(
     detection_id = "1", image_id = "1", label = "Rattus rattus", genus_detected = "Rattus",
     confidence = 0.9, origin_type = "machine", origin_name = "Test model",
-    x = 10, y = 20, width = 80, height = 60
+    x_min = 0.1, y_min = 0.2, x_max = 0.4, y_max = 0.5
   ),
   species = c("Rattus rattus", "Pavo cristatus")
 )

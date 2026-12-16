@@ -65,10 +65,14 @@ predator_label <- function(is_predator) {
   if (isTRUE(is_predator)) "predator" else "prey"
 }
 
-# common name if known, otherwise the scientific name
-species_label <- function(genus, species = NULL, common_name = NULL) {
+# common name if known, otherwise the scientific name; a taxon without a genus is named
+# after the first of its higher_ranks (names from family up to kingdom)
+species_label <- function(genus, species = NULL, common_name = NULL, higher_ranks = NULL) {
   if (!is.null(common_name) && nzchar(common_name)) {
     return(common_name)
+  }
+  if (is.null(genus) || !nzchar(genus)) {
+    return(if (length(higher_ranks) > 0) higher_ranks[[1]] else "unknown")
   }
   if (is.null(species) || !nzchar(species)) {
     return(genus)
@@ -101,7 +105,11 @@ detection_to_row <- function(detection) {
   } else {
     taxonomy <- top$taxonomy
     species_text <- species_label(
-      taxonomy$genus, taxonomy$species, taxonomy$common_name
+      taxonomy$genus, taxonomy$species, taxonomy$common_name,
+      # c() drops the unknown (NULL) ranks
+      higher_ranks = c(
+        taxonomy$family, taxonomy$order, taxonomy$class_name, taxonomy$phylum, taxonomy$kingdom
+      )
     )
     species_confidence <- as.numeric(top$confidence)
     role <- predator_label(taxonomy$is_predator)
@@ -132,18 +140,30 @@ fetch_detections <- function(session = db_session) {
   do.call(rbind, lapply(detections, detection_to_row))
 }
 
-# Convert a daily analysis result into one R data-frame row.
-# Tuyen please feel totally free to overwrite this when relevant
+# an event id that may be NULL, e.g. after its event was deleted
+optional_id <- function(id) {
+  if (is.null(id)) NA_integer_ else as.integer(id)
+}
+
+# Convert a daily analysis result into one R data-frame row: the events of one species
+# per analyzed day and detection model. The camera and start of the day come from its
+# analysis_day; the day ends at the start of the next one.
 daily_analysis_result_to_row <- function(daily_analysis_result) {
+  analysis_day <- daily_analysis_result$analysis_day
   data.frame(
     id = as.integer(daily_analysis_result$id),
-    camera_id = as.integer(daily_analysis_result$camera_id),
+    camera_id = as.integer(analysis_day$camera_id),
+    start_time = analysis_day$start_time,
+    # counts of different detection models must not be summed
     det_model_id = as.integer(daily_analysis_result$det_model_id),
-    start_time = daily_analysis_result$start_time,
-    end_time = daily_analysis_result$end_time,
     taxonomy_id = as.integer(daily_analysis_result$taxonomy_id),
-    taxonomy_count = as.integer(daily_analysis_result$taxonomy_count),
+    event_count = as.integer(daily_analysis_result$event_count),
     avg_confidence = as.numeric(daily_analysis_result$avg_confidence),
+    total_event_duration = as.difftime(
+      daily_analysis_result$total_event_duration$total_seconds() / 60, units = "mins"
+    ),
+    most_active_event_id = optional_id(daily_analysis_result$most_active_event_id),
+    most_busy_event_id = optional_id(daily_analysis_result$most_busy_event_id),
     stringsAsFactors = FALSE
   )
 }
@@ -201,7 +221,14 @@ save_camera_settings <- function(name, latitude, longitude, camera_id = NULL, st
 taxonomy_to_row <- function(taxonomy) {
   data.frame(
     taxonomy_id = as.integer(taxonomy$id),
-    species_label = species_label(taxonomy$genus, taxonomy$species),
+    species_label = species_label(
+      taxonomy$genus, taxonomy$species,
+      # only a taxon without a genus is named after its common name or higher rank here
+      common_name = if (is.null(taxonomy$genus)) taxonomy$common_name,
+      higher_ranks = c(
+        taxonomy$family, taxonomy$order, taxonomy$class_name, taxonomy$phylum, taxonomy$kingdom
+      )
+    ),
     role = predator_label(taxonomy$is_predator),
     stringsAsFactors = FALSE
   )

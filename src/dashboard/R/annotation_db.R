@@ -23,10 +23,9 @@ fetch_annotation_data <- function(camera_id, day) {
 }
 
 # Complete species list, which the user can choose from to create a "class" correction
+# The labels come from Python, which also finds the species of a chosen label when saving.
 fetch_annotation_species <- function(session = db_session) {
-  sort(vapply(taxonomy_crud$select(session), function(taxonomy) {
-    species_label(taxonomy$genus, taxonomy$species)
-  }, character(1)))
+  as.character(unlist(taxonomy_crud$labels(session)))
 }
 
 # Pass to Python ORM for the saving action

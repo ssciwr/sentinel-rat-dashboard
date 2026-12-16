@@ -24,16 +24,17 @@ select_analysis_model <- function(analyses, det_model_id = NULL) {
 
 # AI-Generated
 # Convert stored counts into activity using assessed roles and the analysis timezone.
+# Activity is the number of events, so an animal staying in front of the camera counts once.
 analysis_activity_rows <- function(analyses, det_model_id = NULL, tz = analysis_timezone) {
   analyses <- select_analysis_model(analyses, det_model_id)
   data.frame(
     camera_id = analyses$camera_id,
     det_model_id = analyses$det_model_id,
     date = as.Date(analyses$start_time, tz = tz),
-    rat_count = ifelse(analyses$role == "prey", analyses$taxonomy_count, 0),
-    predator_count = ifelse(analyses$role == "predator", analyses$taxonomy_count, 0),
-    other_count = ifelse(analyses$role %in% c("prey", "predator"), 0, analyses$taxonomy_count),
-    ai_activity = analyses$taxonomy_count * analyses$avg_confidence
+    rat_count = ifelse(analyses$role == "prey", analyses$event_count, 0),
+    predator_count = ifelse(analyses$role == "predator", analyses$event_count, 0),
+    other_count = ifelse(analyses$role %in% c("prey", "predator"), 0, analyses$event_count),
+    ai_activity = analyses$event_count * analyses$avg_confidence
   )
 }
 

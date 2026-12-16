@@ -12,9 +12,9 @@ register_tour_server <- function(input, session, state) {
       text = "View rodent activity, predator pressure where rodents are present, or total activity.",
       buttons = list(list(action = "next", text = "Next")))$
     step(id = "colour", el = ".map-legend-overlay", title = "Map colour", position = "right",
-      text = "Colour represents activity or predator pressure. For detection counts, click individual cells.")$
+      text = "Colour represents activity or predator pressure. For event counts, click individual cells.")$
     step(id = "camera", el = "#heatmap_map", title = "Camera Trap data", position = "top",
-      text = "Click a camera to see its detection counts and continue. A high predator pressure can come from many detections or just a few. If no cameras are visible, close the tour and adjust the map or filters.",
+      text = "Click a camera to see its event counts and continue. An event is one visit of a species, which can span several images. A high predator pressure can come from many events or just a few. If no cameras are visible, close the tour and adjust the map or filters.",
       buttons = list(back_button))$
     step(id = "inspector", el = ".inspector-panel", title = "Inspect detections", position = "left",
       text = "Choose Edit detections or click the image. Move a box, add a detection, or correct its species. Use the pencil beside the name to edit the camera.",

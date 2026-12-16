@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from dashboard.db import taxonomy_crud
 from dashboard.db.analysis_result import DeletedImagesError, daily_analysis_result_crud
 from dashboard.db.annotation_data import load_annotation_data, load_image_detections
 from dashboard.db.annotations import save_annotation
@@ -21,10 +22,10 @@ from .helpers import (
     add_image,
     at,
     compute,
-    daily_results,
+    detection_totals,
 )
 
-CORNERS = {"x0": 12, "y0": 18, "x1": 42, "y1": 58}
+CORNERS = {"x_min": 0.12, "y_min": 0.18, "x_max": 0.42, "y_max": 0.58}
 
 
 def correction_count(session, correction_model):
@@ -39,7 +40,8 @@ def editor(get_session, setup):
     """AI-Generated.
     Provide the existing rat-to-mouse example with a classified camera image.
     """
-    image = add_image(get_session, setup, at(9))
+    # after noon, when the analysis day DAY starts
+    image = add_image(get_session, setup, at(13))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.9)])
     payload = {
         "app_user_id": setup.user1.id,
@@ -66,7 +68,7 @@ def test_repeated_edits_update_the_existing_correction(editor, event_type):
     correction = editor.session.scalar(select(DetectionCorrection))
     assert saved["target_id"] == str(editor.detection.id)
     assert editor.count(DetectionCorrection) == 1
-    assert correction.corrected_bbox == {"x": 12, "y": 18, "width": 30, "height": 40}
+    assert correction.corrected_bbox == CORNERS
     assert editor.detection.bbox == BBOX
 
 
@@ -74,9 +76,11 @@ def test_species_change_rebuilds_daily_counts_and_survives_reopening(editor):
     """AI-Generated. Move a rat count to mouse and read it in a fresh session."""
     compute(editor.session)
     editor.save(event_type="species_changed")
-    last_frame = add_image(editor.session, editor.setup, at(23, 59))
-    add_image(editor.session, editor.setup, at(0, day=DAY + timedelta(days=1)))
-    add_image(editor.session, editor.setup, at(9), camera=editor.setup.camera2)
+    # the analysis day runs from noon to noon
+    next_day = DAY + timedelta(days=1)
+    last_frame = add_image(editor.session, editor.setup, at(11, 59, day=next_day))
+    add_image(editor.session, editor.setup, at(12, day=next_day))
+    add_image(editor.session, editor.setup, at(13), camera=editor.setup.camera2)
     with Session(editor.session.bind) as reopened:
         records = load_annotation_data(
             reopened, editor.image.camera_id, DAY.isoformat()
@@ -89,7 +93,7 @@ def test_species_change_rebuilds_daily_counts_and_survives_reopening(editor):
     assert (
         editor.detection.species_classifications[0].taxonomy_id == editor.setup.rat.id
     )
-    assert list(daily_results(editor.session).values()) == [(1, 1.0)]
+    assert list(detection_totals(editor.session).values()) == [(1, 1.0)]
 
 
 def test_added_detection_can_be_edited_and_removed_without_duplicates(editor):
@@ -110,8 +114,9 @@ def test_added_detection_can_be_edited_and_removed_without_duplicates(editor):
 def test_removing_a_model_detection_clears_its_daily_count(editor):
     """AI-Generated. Remove a counted detection while retaining the original row."""
     compute(editor.session)
+    assert list(detection_totals(editor.session).values()) == [(1, 0.9)]
     editor.save(event_type="bbox_deleted")
-    assert daily_results(editor.session) == {}
+    assert detection_totals(editor.session) == {}
     assert editor.session.scalar(select(DetectionCorrection)).action == "remove"
     assert editor.detection.bbox == BBOX
 
@@ -125,11 +130,22 @@ def test_unknown_species_rolls_back_an_added_box(editor):
     assert editor.detection.bbox == BBOX
 
 
-@pytest.mark.parametrize("invalid_x", [-1, float("inf"), float("nan"), 43])
-def test_invalid_box_does_not_change_saved_data(editor, invalid_x):
-    """AI-Generated. Reject reversed, negative, and nonfinite coordinates."""
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"x_min": -0.1},
+        {"x_min": float("inf")},
+        {"x_min": float("nan")},
+        {"x_min": 0.43},
+        {"y_max": 1.1},
+        # pixels instead of coordinates relative to the image size
+        {"x_min": 12, "y_min": 18, "x_max": 42, "y_max": 58},
+    ],
+)
+def test_invalid_box_does_not_change_saved_data(editor, invalid):
+    """AI-Generated. Reject reversed, nonfinite, and outside coordinates."""
     with pytest.raises(ValueError):
-        editor.save(event_type="bbox_edited", bbox=CORNERS | {"x0": invalid_x})
+        editor.save(event_type="bbox_edited", bbox=CORNERS | invalid)
     assert editor.count(DetectionCorrection) == 0
     assert editor.count(ClassificationCorrection) == 0
     assert editor.detection.bbox == BBOX
@@ -165,7 +181,7 @@ def test_deleted_images_warning_still_saves_the_correction(editor):
     with patch.object(recompute, "recompute_for_image", side_effect=error):
         saved = editor.save(event_type="species_changed")
     assert saved["analysis_warning"] is True
-    assert editor.session.scalar(select(DetectionCorrection)).corrected_bbox["x"] == 12
+    assert editor.session.scalar(select(DetectionCorrection)).corrected_bbox == CORNERS
     assert (
         editor.session.scalar(select(ClassificationCorrection)).corrected_taxonomy_id
         == editor.setup.mouse.id
@@ -186,6 +202,22 @@ def test_image_detections_include_model_and_added_boxes(editor):
     )
     assert added_row["detection_id"] == added["target_id"]
     assert (added_row["label"], added_row["origin_type"]) == ("Mus musculus", "human")
+    # both in the format in which sentinel-rat-pipeline stores the boxes
+    assert {key: model_row[key] for key in BBOX} == BBOX
+    assert {key: added_row[key] for key in CORNERS} == CORNERS
+
+
+def test_taxon_without_genus_can_be_shown_and_chosen(editor):
+    rodent = taxonomy_crud.add(editor.session, order="rodentia", common_name="rodent")
+    add_detection(editor.session, editor.setup, editor.image, [(rodent, 0.7)])
+    editor.save(event_type="species_changed", species="rodent")
+    rows = load_image_detections(editor.session, editor.image.id)
+    assert [(row["label"], row["genus_detected"]) for row in rows] == [
+        ("rodent", "rodent"),
+        ("rodent", "rodent"),
+    ]
+    correction = editor.session.scalar(select(ClassificationCorrection))
+    assert correction.corrected_taxonomy_id == rodent.id
 
 
 # Mark a model box removed using its original coordinates and omit it on reload.

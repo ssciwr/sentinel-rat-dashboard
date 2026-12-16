@@ -2,44 +2,30 @@ import pytest
 
 from dashboard.db import (
     classification_correction_crud,
-    daily_analysis_result_crud,
     detection_correction_crud,
     image_crud,
 )
-from dashboard.db.analysis_result import (
-    DeletedImagesError,
-    day_bounds,
-)
+from dashboard.db.analysis_result import DeletedImagesError
 from dashboard.db.data_model import ClassificationCorrection
 
 from .helpers import (
-    DAY,
-    TZ,
     add_classification_correction,
     add_detection,
     add_detection_correction,
     add_image,
     at,
     compute,
-    daily_results,
+    day_image_counts,
+    detection_totals,
 )
-
-
-def _row_image_counts(session, day=DAY):
-    """{taxonomy_id: image_count} of the rows of a day."""
-    start, _ = day_bounds(day, TZ)
-    return {
-        row.taxonomy_id: row.image_count
-        for row in daily_analysis_result_crud.filter(session, start_time=start)
-    }
 
 
 def _day_with_deleted_image(session, setup):
     """Add and aggregate two images, delete one, and return the image left and a
     detection of it."""
-    deleted = add_image(session, setup, at(10))
+    deleted = add_image(session, setup, at(20))
     add_detection(session, setup, deleted, [(setup.rat, 0.7)])
-    kept = add_image(session, setup, at(11))
+    kept = add_image(session, setup, at(21))
     detection = add_detection(session, setup, kept, [(setup.rat, 0.5)])
     compute(session)
     image_crud.delete(session, deleted.id)
@@ -53,47 +39,48 @@ def _warning_of_camera1(setup):
     )
 
 
-def test_rows_store_analyzed_images_of_their_camera_and_day(get_session, setup):
-    with_rat = add_image(get_session, setup, at(10))
+def test_analysis_day_stores_analyzed_images_of_its_camera(get_session, setup):
+    with_rat = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, with_rat, [(setup.rat, 0.7)])
-    add_image(get_session, setup, at(11))  # without results, but analyzed
-    other_camera = add_image(get_session, setup, at(10), camera=setup.camera2)
+    add_image(get_session, setup, at(21))  # without results, but analyzed
+    other_camera = add_image(get_session, setup, at(20), camera=setup.camera2)
     add_detection(get_session, setup, other_camera, [(setup.mouse, 0.7)])
 
     compute(get_session)
 
-    assert _row_image_counts(get_session) == {setup.rat.id: 2, setup.mouse.id: 1}
+    assert day_image_counts(get_session) == {setup.camera1.id: 2, setup.camera2.id: 1}
 
 
-def test_late_images_update_image_count_of_all_rows_of_the_camera(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+def test_late_images_update_image_count_of_the_analysis_day(get_session, setup):
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session)
 
-    late = add_image(get_session, setup, at(11))
+    late = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, late, [(setup.mouse, 0.7)])
     compute(get_session)
 
-    assert _row_image_counts(get_session) == {setup.rat.id: 2, setup.mouse.id: 2}
+    assert day_image_counts(get_session) == {setup.camera1.id: 2}
 
 
-def test_first_row_counts_images_analyzed_without_results(get_session, setup):
-    filtered = add_image(get_session, setup, at(10))
+def test_analysis_day_counts_images_analyzed_without_results(get_session, setup):
+    filtered = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, filtered, [(setup.rat, 0.1)])
     compute(get_session, clas_threshold=0.5)
-    assert _row_image_counts(get_session) == {}
+    assert detection_totals(get_session) == {}
+    assert day_image_counts(get_session) == {setup.camera1.id: 1}
 
-    late = add_image(get_session, setup, at(11))
+    late = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, late, [(setup.rat, 0.7)])
     compute(get_session, clas_threshold=0.5)
 
-    assert _row_image_counts(get_session) == {setup.rat.id: 2}
+    assert day_image_counts(get_session) == {setup.camera1.id: 2}
 
 
 def test_recompute_refused_when_some_images_are_deleted(get_session, setup):
-    deleted = add_image(get_session, setup, at(10))
+    deleted = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, deleted, [(setup.rat, 0.7)])
-    kept = add_image(get_session, setup, at(11))
+    kept = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, kept, [(setup.rat, 0.5)])
     compute(get_session)
     image_crud.delete(get_session, deleted.id)
@@ -101,15 +88,15 @@ def test_recompute_refused_when_some_images_are_deleted(get_session, setup):
     with pytest.raises(DeletedImagesError, match="1 of its 2"):
         compute(get_session, recompute=True)
 
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (2, 0.6)
     }
 
 
 def test_day_recompute_refused_when_one_camera_has_deleted_images(get_session, setup):
-    deleted = add_image(get_session, setup, at(10))
+    deleted = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, deleted, [(setup.rat, 0.7)])
-    other_camera = add_image(get_session, setup, at(10), camera=setup.camera2)
+    other_camera = add_image(get_session, setup, at(20), camera=setup.camera2)
     add_detection(get_session, setup, other_camera, [(setup.rat, 0.7)])
     compute(get_session)
     image_crud.delete(get_session, deleted.id)
@@ -122,12 +109,12 @@ def test_day_recompute_refused_when_one_camera_has_deleted_images(get_session, s
 def test_late_image_does_not_hide_deleted_images(
     get_session, setup, aggregate_late_image
 ):
-    deleted = add_image(get_session, setup, at(10))
+    deleted = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, deleted, [(setup.rat, 0.7)])
     compute(get_session)
     image_crud.delete(get_session, deleted.id)
 
-    late = add_image(get_session, setup, at(11))
+    late = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, late, [(setup.rat, 0.7)])
     if aggregate_late_image:
         compute(get_session)
@@ -137,15 +124,15 @@ def test_late_image_does_not_hide_deleted_images(
 
 
 def test_recompute_updates_image_count(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session)
-    pending = add_image(get_session, setup, at(11))
+    pending = add_image(get_session, setup, at(21))
     add_detection(get_session, setup, pending, [(setup.rat, 0.7)])
 
     compute(get_session, recompute=True)
 
-    assert _row_image_counts(get_session) == {setup.rat.id: 2}
+    assert day_image_counts(get_session) == {setup.camera1.id: 2}
 
 
 def test_classification_correction_with_deleted_images_returns_warning(
@@ -161,7 +148,7 @@ def test_classification_correction_with_deleted_images_returns_warning(
     # the correction is committed, the daily results stay as they were
     get_session.rollback()
     assert get_session.get(ClassificationCorrection, correction.id) is not None
-    assert daily_results(get_session) == {
+    assert detection_totals(get_session) == {
         (setup.camera1.id, setup.det_model.id, setup.rat.id): (2, 0.6)
     }
 
@@ -194,7 +181,7 @@ def test_detection_correction_with_deleted_images_returns_warning(get_session, s
 
 
 def test_correction_without_deleted_images_returns_no_warning(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     detection = add_detection(get_session, setup, image, [(setup.rat, 0.7)])
     compute(get_session)
 

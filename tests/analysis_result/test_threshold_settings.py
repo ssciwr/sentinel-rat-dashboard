@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from dashboard.db import (
-    daily_analysis_result_crud,
+    analysis_day_crud,
 )
 from dashboard.db.analysis_result import (
     _resolve_thresholds,
@@ -19,16 +19,11 @@ from .helpers import (
 )
 
 
-def _row_values(setup, **kwargs):
-    start, end = day_bounds(DAY, TZ)
+def _day_values(setup, **kwargs):
+    start, _ = day_bounds(DAY, TZ)
     return {
         "camera_id": setup.camera1.id,
         "start_time": start,
-        "end_time": end,
-        "det_model_id": setup.det_model.id,
-        "taxonomy_id": setup.rat.id,
-        "taxonomy_count": 1,
-        "avg_confidence": 0.9,
         "det_threshold": 0.5,
         "clas_threshold": 0.5,
         "image_count": 1,
@@ -37,51 +32,54 @@ def _row_values(setup, **kwargs):
 
 @pytest.mark.parametrize("column", ["det_threshold", "clas_threshold", "image_count"])
 def test_thresholds_and_image_count_are_required(get_session, setup, column):
-    values = _row_values(setup)
+    values = _day_values(setup)
     del values[column]
 
     with pytest.raises(IntegrityError):
-        daily_analysis_result_crud.add(get_session, **values)
+        analysis_day_crud.add(get_session, **values)
     get_session.rollback()
 
 
 @pytest.mark.parametrize("column", ["det_threshold", "clas_threshold"])
 @pytest.mark.parametrize("value", [-0.1, 1.1])
 def test_thresholds_must_be_between_zero_and_one(get_session, setup, column, value):
-    values = _row_values(setup, **{column: value})
+    values = _day_values(setup, **{column: value})
 
     with pytest.raises(IntegrityError):
-        daily_analysis_result_crud.add(get_session, **values)
+        analysis_day_crud.add(get_session, **values)
     get_session.rollback()
 
 
 @pytest.mark.parametrize("column", ["det_threshold", "clas_threshold"])
 @pytest.mark.parametrize("value", [0.0, 1.0])
 def test_thresholds_accept_their_limits(get_session, setup, column, value):
-    row = daily_analysis_result_crud.add(
-        get_session, **_row_values(setup, **{column: value})
+    analysis_day = analysis_day_crud.add(
+        get_session, **_day_values(setup, **{column: value})
     )
 
-    assert getattr(row, column) == value
+    assert getattr(analysis_day, column) == value
 
 
 @pytest.mark.parametrize("column", ["det_threshold", "clas_threshold"])
 def test_thresholds_are_not_part_of_the_unique_key(get_session, setup, column):
-    daily_analysis_result_crud.add(get_session, **_row_values(setup))
-    duplicate = _row_values(setup, **{column: 0.9})
+    analysis_day_crud.add(get_session, **_day_values(setup))
+    duplicate = _day_values(setup, **{column: 0.9})
 
     with pytest.raises(IntegrityError):
-        daily_analysis_result_crud.add(get_session, **duplicate)
+        analysis_day_crud.add(get_session, **duplicate)
     get_session.rollback()
 
 
 def test_compute_stores_zero_thresholds(get_session, setup):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
     add_detection(get_session, setup, image, [(setup.rat, 0.9)])
 
     rows = compute(get_session)
 
-    assert [(row.det_threshold, row.clas_threshold) for row in rows] == [(0.0, 0.0)]
+    assert [
+        (row.analysis_day.det_threshold, row.analysis_day.clas_threshold)
+        for row in rows
+    ] == [(0.0, 0.0)]
 
 
 def test_thresholds_default_to_zero():
@@ -129,7 +127,7 @@ def test_invalid_environment_threshold_is_refused(
     get_session, setup, monkeypatch, env_name, value
 ):
     monkeypatch.setenv(env_name, value)
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
 
     with pytest.raises(ValueError, match=env_name):
         compute(get_session)
@@ -141,7 +139,7 @@ def test_invalid_environment_threshold_is_refused(
 @pytest.mark.parametrize("parameter", ["det_threshold", "clas_threshold"])
 @pytest.mark.parametrize("value", [-0.1, 1.5, float("nan")])
 def test_invalid_given_threshold_is_refused(get_session, setup, parameter, value):
-    image = add_image(get_session, setup, at(10))
+    image = add_image(get_session, setup, at(20))
 
     with pytest.raises(ValueError, match=parameter):
         compute(get_session, **{parameter: value})

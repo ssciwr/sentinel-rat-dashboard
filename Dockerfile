@@ -1,4 +1,6 @@
-FROM rocker/shiny:4.3.2
+# R 4.4 like in CI; 4.4.1 is the last 4.4 image on Ubuntu 22.04 (jammy), which the
+# package snapshot below is built for
+FROM rocker/shiny:4.4.1
 
 ENV DEBIAN_FRONTEND=noninteractive
 # src/ is copied to /srv/shiny-server/, so the `dashboard` package lives there.
@@ -23,10 +25,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-pip \
     && rm -rf /var/lib/apt/lists/*
 
+# The base image pins R packages to a snapshot of 2024-10-30, whose shiny (1.9.1) rejects
+# the SVG icons of the UI; they need shiny >= 1.12. Use a newer, also fixed, snapshot.
+ENV CRAN=https://p3m.dev/cran/__linux__/jammy/2025-12-15
+RUN echo "options(repos = c(CRAN = '${CRAN}'))" >> /usr/local/lib/R/etc/Rprofile.site
+
 COPY install.R /tmp/install.R
 RUN Rscript /tmp/install.R
-RUN apt-get update && apt-get install -y --no-install-recommends libpython3.10 \
-    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /srv/shiny-server
 COPY pyproject.toml README.md LICENSE ./

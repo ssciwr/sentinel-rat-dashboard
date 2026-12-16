@@ -33,14 +33,14 @@
     sendInput("heatmap_map_render_status", { ok: ok, nonce: Date.now() });
   }
   /* AI-Generated
-   * Camera tooltip, use camera ID in `tooltip.textContent` and use <small /> for the count of detectiongs
+   * Camera tooltip, use camera ID in `tooltip.textContent` and use <small /> for the count of events
    */
   function cameraTooltip(camera) {
     var tooltip = document.createElement("span");
     tooltip.textContent = camera.id;
     camera.tooltip.forEach(function(metricLabel) {
       tooltip.appendChild(document.createElement("br"));
-      var detection = /^(.* detections:)( .+)$/.exec(metricLabel);
+      var detection = /^(.* events:)( .+)$/.exec(metricLabel);
       if (!detection) {
         tooltip.appendChild(document.createTextNode(metricLabel));
         return;

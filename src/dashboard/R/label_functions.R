@@ -5,13 +5,13 @@ predator_pressure_label <- function(pressure) {
 }
 
 prey_activity_label <- function(prey_activity) {
-  paste0("Prey detections: ", round(prey_activity))
+  paste0("Prey events: ", round(prey_activity))
 }
 
 predator_count_label <- function(predator_count) {
-  paste0("Predator detections: ", round(predator_count))
+  paste0("Predator events: ", round(predator_count))
 }
 
 total_activity_label <- function(total_activity) {
-  paste0("Total detections: ", round(total_activity))
+  paste0("Total events: ", round(total_activity))
 }

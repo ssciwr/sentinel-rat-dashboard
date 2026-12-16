@@ -181,10 +181,10 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
     }
     bbox <- payload$bbox
     bbox_summary <- NULL
-    bbox_coordinates <- unlist(bbox[c("x0", "y0", "x1", "y1")], use.names = FALSE) # send always x0/x1/y0/y1 form for clarity
+    bbox_coordinates <- unlist(bbox[c("x_min", "y_min", "x_max", "y_max")], use.names = FALSE) # relative to the image size (0 to 1)
     if (is.numeric(bbox_coordinates) && length(bbox_coordinates) == 4 && all(is.finite(bbox_coordinates))) {
       bbox_summary <- sprintf(
-        "bbox: (%s, %s)–(%s, %s)",
+        "bbox: (%.3f, %.3f)–(%.3f, %.3f)",
         bbox_coordinates[1],
         bbox_coordinates[2],
         bbox_coordinates[3],
@@ -269,7 +269,7 @@ register_annotation_server <- function(input, output, session, state, auth = NUL
                 settings_modal_link("camera_edit_open", sentinel_icon("pencil"), class = "btn inspector-edit flex-shrink-0", title = "Edit camera")
               ),
               div(class = "d-flex flex-wrap align-items-center gap-1",
-                span(class = "small", sprintf("%.0f Detections", camera$total_activity)),
+                span(class = "small", sprintf("%.0f Events", camera$total_activity)),
                 span(class = "badge bg-light text-dark fw-normal", sprintf("Prey: %.0f", camera$rodent_activity)),
                 span(class = "badge bg-light text-dark fw-normal", sprintf("Predator: %.0f", camera$predator_count))
               )
