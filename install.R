@@ -35,5 +35,8 @@ install.packages(AUTH_PACKAGES, repos = CRAN_REPOSITORY)
 # present, so a missing one fails here (and the Docker build) instead of at runtime
 missing_packages <- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing_packages) > 0) {
-  stop("Packages that could not be installed or loaded: ", paste(missing_packages, collapse = ", "))
+  stop(
+    "Packages that could not be installed or loaded: ", paste(missing_packages, collapse = ", "),
+    call. = FALSE
+  )
 }
