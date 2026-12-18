@@ -13,16 +13,13 @@ ENV POSTGRES_PORT=5432
 ENV POSTGRES_USER=sentinel_user
 ENV POSTGRES_PASSWORD=sentinel_pass
 
+# Only runtime libraries: the R packages come as pre-built binaries (CRAN snapshot
+# below), and the database driver psycopg[binary] bundles its own libpq. curl is
+# for the compose healthcheck; libxml2 is the library the xml2 R package links to.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
-    libgdal-dev \
-    libgeos-dev \
-    libpq-dev \
-    libproj-dev \
-    libudunits2-dev \
-    python3 \
-    python3-pip \
+    libxml2 \
     && rm -rf /var/lib/apt/lists/*
 
 # The base image pins R packages to a snapshot of 2024-10-30, whose shiny (1.9.1) rejects
@@ -31,7 +28,8 @@ ENV CRAN=https://p3m.dev/cran/__linux__/jammy/2025-12-15
 RUN echo "options(repos = c(CRAN = '${CRAN}'))" >> /usr/local/lib/R/etc/Rprofile.site
 
 COPY install.R /tmp/install.R
-RUN Rscript /tmp/install.R
+# without the test-only packages (testthat, covr)
+RUN INSTALL_DEV_PACKAGES=false Rscript /tmp/install.R
 
 WORKDIR /srv/shiny-server
 COPY pyproject.toml README.md LICENSE ./
@@ -43,9 +41,12 @@ COPY src/dashboard/ /srv/shiny-server/dashboard/
 # reticulate (used by the R app) and init_db both run against this interpreter.
 # Versions are pinned and installs are restricted to pre-built wheels
 # (--only-binary=:all:) so no source-distribution setup scripts run at build.
-RUN pip3 install --no-cache-dir --only-binary=:all: uv==0.12.23 \
-    && uv venv --python 3.13 /opt/py313 \
-    && uv pip install --python /opt/py313/bin/python --no-cache --only-binary=:all: \
+# uv is mounted from its official image for this step only, so it does not stay
+# in the image; the interpreter it downloads goes to a fixed path next to the venv.
+ENV UV_PYTHON_INSTALL_DIR=/opt/python
+RUN --mount=from=ghcr.io/astral-sh/uv:0.12.23,source=/uv,target=/bin/uv \
+    UV_NO_CACHE=1 uv venv --python 3.13 --managed-python /opt/py313 \
+    && UV_NO_CACHE=1 uv pip install --python /opt/py313/bin/python --only-binary=:all: \
     "psycopg[binary]==3.3.4" "sqlalchemy==2.0.51" "geoalchemy2==0.20.0" "tzdata==2025.2"
 ENV RETICULATE_PYTHON=/opt/py313/bin/python
 
