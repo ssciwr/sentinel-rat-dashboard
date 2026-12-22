@@ -40,7 +40,8 @@ class Camera(Base):
     __tablename__ = "camera"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    # unique, so that a camera can be found by its name, e.g. when importing data
+    name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     location: Mapped[Geometry] = mapped_column(
         Geometry(geometry_type="POINT", srid=4326), nullable=False, index=True
     )
@@ -962,8 +963,8 @@ class Field(Base):
     """A field in the study area, such as a crop field, where habitat events like
     cultivation or harvesting happen.
 
-    A camera watches the field whose boundary contains its location, which is found
-    with a spatial query (ST_Contains), so moving a camera needs no update here."""
+    A camera watches the field whose boundary covers its location, which is found
+    with a spatial query (ST_Covers), so moving a camera needs no update here."""
 
     __tablename__ = "field"
 

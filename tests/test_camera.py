@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from dashboard.db import camera_crud, camera_location_history_crud
 from dashboard.db.data_model import Camera, CameraLocationHistory
@@ -285,3 +286,13 @@ def test_refuse_direct_add_update_delete(get_session, created_camera):
 
     with pytest.raises(NotImplementedError):
         camera_location_history_crud.delete(get_session, created_history.id)
+
+
+# The database refuses two cameras with the same name, so that data like the
+# environmental CSVs can find a camera by its name.
+def test_camera_name_is_unique_in_the_database(get_session, created_camera):
+    camera = created_camera()
+
+    with pytest.raises(IntegrityError, match="camera_name_key"):
+        camera_crud.add(get_session, name=camera.name, location=(0, 0))
+    get_session.rollback()
