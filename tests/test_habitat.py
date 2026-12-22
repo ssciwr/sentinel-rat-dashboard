@@ -99,26 +99,28 @@ def test_an_event_type_name_is_unique(get_session, event_types):
 def test_refuse_event_with_endtime_not_after_starttime(
     get_session, fields, event_types, length
 ):
+    data = {
+        "field_id": fields[0].id,
+        "event_type_id": event_types[0].id,
+        "start_time": START,
+        "end_time": START + length,
+    }
+
     with pytest.raises(IntegrityError, match="ck_habitat_event_period"):
-        habitat_event_crud.add(
-            get_session,
-            field_id=fields[0].id,
-            event_type_id=event_types[0].id,
-            start_time=START,
-            end_time=START + length,
-        )
+        habitat_event_crud.add(get_session, **data)
     get_session.rollback()
 
 
 def test_an_event_is_unique_per_field_type_and_start(get_session, events):
+    duplicate = {
+        "field_id": events[0].field_id,
+        "event_type_id": events[0].event_type_id,
+        "start_time": START,
+        "end_time": START + timedelta(days=1),
+    }
+
     with pytest.raises(IntegrityError, match="uq_habitat_event"):
-        habitat_event_crud.add(
-            get_session,
-            field_id=events[0].field_id,
-            event_type_id=events[0].event_type_id,
-            start_time=START,
-            end_time=START + timedelta(days=1),
-        )
+        habitat_event_crud.add(get_session, **duplicate)
     get_session.rollback()
 
 
@@ -272,5 +274,10 @@ def test_a_period_without_timezone_is_taken_in_tz(get_session, season):
 
 
 def test_a_period_ending_before_it_starts_is_refused(get_session, season):
+    camera_id = season["camera"].id
+    end_time = START - timedelta(days=1)
+
     with pytest.raises(ValueError, match="must not be before"):
-        get_events(get_session, season["camera"], START, START - timedelta(days=1))
+        habitat_event_crud.get_camera_habitat_events(
+            get_session, camera_id=camera_id, start_time=START, end_time=end_time
+        )

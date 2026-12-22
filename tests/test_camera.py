@@ -291,8 +291,8 @@ def test_refuse_direct_add_update_delete(get_session, created_camera):
 # The database refuses two cameras with the same name, so that data like the
 # environmental CSVs can find a camera by its name.
 def test_camera_name_is_unique_in_the_database(get_session, created_camera):
-    camera = created_camera()
+    name = created_camera().name
 
     with pytest.raises(IntegrityError, match="camera_name_key"):
-        camera_crud.add(get_session, name=camera.name, location=(0, 0))
+        camera_crud.add(get_session, name=name, location=(0, 0))
     get_session.rollback()

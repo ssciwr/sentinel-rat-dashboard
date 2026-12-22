@@ -109,21 +109,24 @@ def test_env_data_is_unique_per_camera_statistic_and_day(
     }
     env_data_crud.add(get_session, **data)
 
+    duplicate = data | {"value": 4.0}
+
     with pytest.raises(IntegrityError, match="uq_env_data"):
-        env_data_crud.add(get_session, **data | {"value": 4.0})
+        env_data_crud.add(get_session, **duplicate)
     get_session.rollback()
 
 
 def test_env_data_needs_readings(get_session, camera, variables):
+    data = {
+        "camera_id": camera.id,
+        "env_variable_id": variables["temperature", "mean"].id,
+        "start_time": day_start(DAY),
+        "value": 3.0,
+        "reading_count": 0,
+    }
+
     with pytest.raises(IntegrityError, match="ck_env_data_reading_count"):
-        env_data_crud.add(
-            get_session,
-            camera_id=camera.id,
-            env_variable_id=variables["temperature", "mean"].id,
-            start_time=day_start(DAY),
-            value=3.0,
-            reading_count=0,
-        )
+        env_data_crud.add(get_session, **data)
     get_session.rollback()
 
 
@@ -520,7 +523,9 @@ def test_a_period_can_mix_times_with_and_without_timezone(get_session, three_day
 def test_a_period_ending_before_it_starts_is_refused(
     get_session, camera, start_time, end_time
 ):
+    camera_id = camera.id
+
     with pytest.raises(ValueError, match="must not be before"):
         env_data_crud.get_camera_env_data(
-            get_session, camera_id=camera.id, start_time=start_time, end_time=end_time
+            get_session, camera_id=camera_id, start_time=start_time, end_time=end_time
         )
