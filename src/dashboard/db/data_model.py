@@ -257,6 +257,14 @@ class ObjectDetection(Base):
         cascade=OWNED_RELATIONSHIP_CASCADE,
     )
 
+    # relationship to ClassificationCorrection, a species set by a user directly on
+    # the detection, also if no model classified it
+    classification_corrections = relationship(
+        "ClassificationCorrection",
+        back_populates="object_detection",
+        cascade=OWNED_RELATIONSHIP_CASCADE,
+    )
+
 
 class Taxonomy(Base):
     """Taxonomy table"""
@@ -521,6 +529,10 @@ class ClassificationCorrection(Base):
     species_classification_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("species_classification.id"), nullable=True, index=True
     )
+    # a species set by a user on a model detection, which may have no classification
+    object_detection_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("object_detection.id"), nullable=True, index=True
+    )
     # if a new detection is added, a new classification will be created
     new_obj_det_id: Mapped[int | None] = mapped_column(
         Integer,
@@ -559,6 +571,13 @@ class ClassificationCorrection(Base):
         foreign_keys=[species_classification_id],
     )
 
+    # relationship to ObjectDetection
+    object_detection = relationship(
+        "ObjectDetection",
+        back_populates="classification_corrections",
+        foreign_keys=[object_detection_id],
+    )
+
     # relationship to Taxonomy
     taxonomy = relationship(
         "Taxonomy",
@@ -591,15 +610,23 @@ class ClassificationCorrection(Base):
             "app_user_id",
             name="uq_classification_correction_species_classification_user",
         ),
-        # same for user and new_classification_id
+        # same for user and object_detection_id
         UniqueConstraint(
-            "new_classification_id",
+            "object_detection_id",
             "app_user_id",
-            name="uq_classification_correction_new_classification_user",
+            name="uq_classification_correction_obj_detection_user",
         ),
-        # a correction is either of a model classification or of an added detection
+        # same for user and an added detection; new_classification_id is unique anyway
+        UniqueConstraint(
+            "new_obj_det_id",
+            "app_user_id",
+            name="uq_classification_correction_new_obj_det_user",
+        ),
+        # a correction is of a model classification, a model detection or an added
+        # detection, of exactly one of them
         CheckConstraint(
-            "(species_classification_id IS NULL) <> (new_obj_det_id IS NULL)",
+            "num_nonnulls(species_classification_id, object_detection_id, "
+            "new_obj_det_id) = 1",
             name="ck_classification_correction_one_target",
         ),
         # only a classification of an added detection gets a new_classification_id

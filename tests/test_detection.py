@@ -1,11 +1,17 @@
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from dashboard.db import (
+    classification_correction_crud,
     classification_crud,
     detection_correction_crud,
     detection_crud,
     taxonomy_crud,
 )
+from dashboard.db.analysis_result import CorrectionDeleteResult
+from dashboard.db.data_model import ClassificationCorrection, DetectionCorrection
+
+from .analysis_result.helpers import BBOX, NEW_BBOX, count_rows, species_counts
 
 
 # tests for ObjectDetectionCRUD
@@ -165,3 +171,209 @@ def test_top_classification_returns_most_confident(
     get_session.refresh(detection)
 
     assert detection_crud.top_classification(detection) == most_confident
+
+
+# tests for the corrections a user makes on a detection, each one transaction with
+# the daily analysis
+
+
+def test_a_model_detection_is_corrected_once_per_user(
+    get_session, setup, analyzed_detection
+):
+    first = detection_correction_crud.correct_existing_detection(
+        get_session,
+        app_user_id=setup.user1.id,
+        object_detection_id=analyzed_detection.id,
+        corrected_bbox=NEW_BBOX,
+    )
+    second = detection_correction_crud.correct_existing_detection(
+        get_session,
+        app_user_id=setup.user1.id,
+        object_detection_id=analyzed_detection.id,
+        corrected_class="rodent",
+    )
+
+    assert second.id == first.id
+    assert count_rows(get_session, DetectionCorrection) == 1
+    # the ids come from the detection, the box is kept when only the class changes
+    assert (second.image_capture_id, second.det_model_id) == (
+        analyzed_detection.image_capture_id,
+        analyzed_detection.det_model_id,
+    )
+    assert (second.corrected_bbox, second.corrected_class) == (NEW_BBOX, "rodent")
+    assert second.action == "update"
+    assert second.daily_analysis_warning is None
+
+
+def test_a_new_correction_keeps_what_was_not_given(
+    get_session, setup, analyzed_detection
+):
+    correction = detection_correction_crud.correct_existing_detection(
+        get_session,
+        app_user_id=setup.user1.id,
+        object_detection_id=analyzed_detection.id,
+    )
+
+    assert (correction.corrected_bbox, correction.corrected_class) == (
+        BBOX,
+        "animal",
+    )
+
+
+def test_users_correct_a_model_detection_separately(
+    get_session, setup, analyzed_detection
+):
+    for user in (setup.user1, setup.user2):
+        detection_correction_crud.correct_existing_detection(
+            get_session, app_user_id=user.id, object_detection_id=analyzed_detection.id
+        )
+
+    assert count_rows(get_session, DetectionCorrection) == 2
+
+
+def test_a_removed_model_detection_is_not_counted(
+    get_session, setup, analyzed_detection
+):
+    assert species_counts(get_session, setup) == {setup.rat.id: 1}
+
+    removed = detection_correction_crud.correct_existing_detection(
+        get_session,
+        app_user_id=setup.user1.id,
+        object_detection_id=analyzed_detection.id,
+        action="remove",
+    )
+
+    assert removed.action == "remove"
+    assert removed.corrected_bbox == BBOX
+    assert species_counts(get_session, setup) == {}
+
+
+def test_an_update_brings_a_removed_detection_back(
+    get_session, setup, analyzed_detection
+):
+    for action in ("remove", "update"):
+        restored = detection_correction_crud.correct_existing_detection(
+            get_session,
+            app_user_id=setup.user1.id,
+            object_detection_id=analyzed_detection.id,
+            action=action,
+        )
+
+    assert restored.action == "update"
+    assert species_counts(get_session, setup) == {setup.rat.id: 1}
+
+
+def test_an_added_detection_comes_with_its_species(
+    get_session, setup, analyzed_detection, add_user_mouse
+):
+    added = add_user_mouse()
+
+    assert added.action == "add"
+    assert added.object_detection_id is None
+    assert added.new_detection_id is not None
+    (species,) = added.classification_corrections
+    assert (species.action, species.new_obj_det_id) == ("add", added.new_detection_id)
+    assert species.new_classification_id is not None
+    assert species.corrected_taxonomy_id == setup.mouse.id
+    assert species_counts(get_session, setup) == {setup.rat.id: 1, setup.mouse.id: 1}
+
+
+def test_an_added_detection_is_one_transaction(
+    get_session, setup, analyzed_image, add_user_mouse
+):
+    unknown_taxonomy_id = setup.mouse.id + 100
+
+    with pytest.raises(IntegrityError, match="taxonomy"):
+        add_user_mouse(corrected_taxonomy_id=unknown_taxonomy_id)
+
+    assert count_rows(get_session, DetectionCorrection) == 0
+    assert count_rows(get_session, ClassificationCorrection) == 0
+
+
+def test_an_added_detection_is_edited_in_place_by_the_latest_editor(
+    get_session, setup, add_user_mouse
+):
+    added = add_user_mouse()
+
+    edited = detection_correction_crud.correct_existing_detection(
+        get_session,
+        app_user_id=setup.user2.id,
+        new_detection_id=added.new_detection_id,
+        corrected_bbox=BBOX,
+    )
+
+    assert edited.id == added.id
+    assert count_rows(get_session, DetectionCorrection) == 1
+    assert (edited.app_user_id, edited.corrected_bbox) == (setup.user2.id, BBOX)
+    assert edited.action == "add"
+
+
+def test_a_removed_added_detection_is_deleted_with_its_species(
+    get_session, setup, analyzed_detection, add_user_mouse
+):
+    added = add_user_mouse()
+
+    result = detection_correction_crud.correct_existing_detection(
+        get_session,
+        app_user_id=setup.user1.id,
+        new_detection_id=added.new_detection_id,
+        action="remove",
+    )
+
+    assert result == CorrectionDeleteResult(deleted=True)
+    assert count_rows(get_session, DetectionCorrection) == 0
+    assert count_rows(get_session, ClassificationCorrection) == 0
+    assert species_counts(get_session, setup) == {setup.rat.id: 1}
+
+
+def test_a_detection_correction_keeps_the_species_correction(
+    get_session, setup, analyzed_detection
+):
+    classification_correction_crud.correct_existing_classification(
+        get_session,
+        app_user_id=setup.user1.id,
+        object_detection_id=analyzed_detection.id,
+        corrected_taxonomy_id=setup.mouse.id,
+    )
+    detection_correction_crud.correct_existing_detection(
+        get_session,
+        app_user_id=setup.user1.id,
+        object_detection_id=analyzed_detection.id,
+        corrected_bbox=NEW_BBOX,
+    )
+
+    assert species_counts(get_session, setup) == {setup.mouse.id: 1}
+
+
+@pytest.mark.parametrize(
+    "targets",
+    [{}, {"object_detection_id": 1, "new_detection_id": 1}],
+    ids=["none", "both"],
+)
+def test_a_detection_correction_needs_one_target(get_session, setup, targets):
+    with pytest.raises(ValueError, match="exactly one"):
+        detection_correction_crud.correct_existing_detection(
+            get_session, app_user_id=setup.user1.id, **targets
+        )
+
+
+@pytest.mark.parametrize(
+    "target", ["object_detection_id", "new_detection_id"], ids=["model", "added"]
+)
+def test_a_missing_detection_is_refused(get_session, setup, target):
+    with pytest.raises(ValueError, match="does not exist"):
+        detection_correction_crud.correct_existing_detection(
+            get_session, app_user_id=setup.user1.id, **{target: 999}
+        )
+
+
+def test_action_add_is_refused_for_an_existing_detection(
+    get_session, setup, analyzed_detection
+):
+    with pytest.raises(ValueError, match="'update' or 'remove'"):
+        detection_correction_crud.correct_existing_detection(
+            get_session,
+            app_user_id=setup.user1.id,
+            object_detection_id=analyzed_detection.id,
+            action="add",
+        )

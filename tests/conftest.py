@@ -1,6 +1,7 @@
 # tests/conftest.py
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import create_engine, func, select, text
@@ -22,6 +23,8 @@ from dashboard.db import (
     taxonomy_crud,
 )
 from dashboard.db.data_model import Base, ImageCapture
+
+from .analysis_result.helpers import NEW_BBOX, add_detection, add_image, at, compute
 
 # for local docker desktop,
 # environ["DOCKER_HOST"] is "unix:///home/[user]/.docker/desktop/docker.sock"
@@ -709,3 +712,65 @@ def created_multi_events(get_session, event_data, created_event):
         return event_crud.select(get_session)
 
     return _create_events
+
+
+# fixtures of a camera day as the daily analysis sees it, for the analysis tests and
+# the corrections of detections and classifications
+
+
+@pytest.fixture(autouse=True)
+def no_threshold_env(monkeypatch):
+    """Keep thresholds of the developer's environment out of the tests."""
+    monkeypatch.delenv("DET_CONF_THRESHOLD", raising=False)
+    monkeypatch.delenv("CLAS_CONF_THRESHOLD", raising=False)
+
+
+@pytest.fixture
+def setup(get_session):
+    session = get_session
+    return SimpleNamespace(
+        camera1=camera_crud.add(session, name="CAM01", location=(80.6, 7.3)),
+        camera2=camera_crud.add(session, name="CAM02", location=(80.7, 7.4)),
+        det_model=ml_model_crud.add(session, name="megadetector", task="detection"),
+        det_model2=ml_model_crud.add(session, name="yolo", task="detection"),
+        clas_model=ml_model_crud.add(session, name="rodent", task="classification"),
+        clas_model2=ml_model_crud.add(session, name="other", task="classification"),
+        rat=taxonomy_crud.add(session, genus="Rattus", species="rattus"),
+        mouse=taxonomy_crud.add(session, genus="Mus", species="musculus"),
+        user1=app_user_crud.add(session, username="user1", password="encoded-1"),
+        user2=app_user_crud.add(session, username="user2", password="encoded-2"),
+    )
+
+
+@pytest.fixture
+def analyzed_image(get_session, setup):
+    """An image of camera1, after noon, when the analysis day DAY starts."""
+    return add_image(get_session, setup, at(13))
+
+
+@pytest.fixture
+def analyzed_detection(get_session, setup, analyzed_image):
+    """A model detection of a rat, already in the daily analysis."""
+    detection = add_detection(get_session, setup, analyzed_image, [(setup.rat, 0.9)])
+    compute(get_session)
+    return detection
+
+
+@pytest.fixture
+def add_user_mouse(get_session, setup, analyzed_image):
+    """Add a mouse missed by the models in analyzed_image, as user1."""
+
+    def _add_user_mouse(**kwargs):
+        return detection_correction_crud.add_user_defined_detection(
+            get_session,
+            **{
+                "image_capture_id": analyzed_image.id,
+                "det_model_id": setup.det_model.id,
+                "app_user_id": setup.user1.id,
+                "corrected_bbox": NEW_BBOX,
+                "corrected_taxonomy_id": setup.mouse.id,
+            }
+            | kwargs,
+        )
+
+    return _add_user_mouse
