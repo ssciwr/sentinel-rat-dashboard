@@ -11,8 +11,6 @@ from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, contains_eager
 
-from sqlalchemy.orm import Session
-
 from dashboard.db.crud import CRUDBase
 
 from . import utils
@@ -162,9 +160,7 @@ class EnvDataCRUD(CRUDBase[EnvData]):
         try:
             frame = pd.read_csv(
                 csv_path, dtype=str, keep_default_na=False, encoding="utf-8-sig"
-            ).fillna(
-                ""
-            )  # short rows
+            ).fillna("")  # short rows
         except EmptyDataError as exc:
             raise ValueError(f"{csv_path} is empty.") from exc
         header = list(frame.columns)
