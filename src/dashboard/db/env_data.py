@@ -1,17 +1,12 @@
 """CRUD helpers for the env_variable and env_data tables"""
 
-import os
-from typing import Dict
 from datetime import datetime
+
+from sqlalchemy.orm import Session
 
 from dashboard.db.crud import CRUDBase
 
 from .data_model import EnvData, EnvVariable
-
-from sqlalchemy.orm import Session
-from sqlalchemy import func, select
-
-from .analysis_result import DAY_START
 
 
 class EnvVariableCRUD(CRUDBase[EnvVariable]):
@@ -39,7 +34,7 @@ class EnvDataCRUD(CRUDBase[EnvData]):
         *,
         camera_name: str,
         start_time: datetime,
-        column_mapping: Dict[str, str] = {
+        column_mapping: dict[str, str] = {
             "temperature": "temperature",
             "humidity": "humidity",
             "precipitation": "precipitation",
