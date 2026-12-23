@@ -217,12 +217,14 @@ def _detection_species(
     if correction is not None and correction.action == "remove":
         return None
 
+    # a species set on one of the classifications or on the detection itself
     classification_correction = _latest(
         [
             correction
             for classification in detection.species_classifications
             for correction in classification.classification_corrections
         ]
+        + list(detection.classification_corrections)
     )
     if classification_correction is not None:
         return classification_correction.corrected_taxonomy_id, CORRECTED_CONFIDENCE
@@ -628,6 +630,9 @@ class DailyAnalysisResultCRUD(CRUDBase[DailyAnalysisResult]):
             .options(
                 selectinload(ImageCapture.object_detections).selectinload(
                     ObjectDetection.detection_corrections
+                ),
+                selectinload(ImageCapture.object_detections).selectinload(
+                    ObjectDetection.classification_corrections
                 ),
                 selectinload(ImageCapture.object_detections)
                 .selectinload(ObjectDetection.species_classifications)

@@ -10,12 +10,23 @@ from sqlalchemy.orm import Session
 from dashboard.db.crud import CRUDBase
 
 from . import utils
-from .analysis_result import CorrectionDeleteResult, daily_analysis_result_crud
+from .analysis_result import (
+    CorrectionDeleteResult,
+    _latest,
+    daily_analysis_result_crud,
+)
 from .data_model import (
     ClassificationCorrection,
     DetectionCorrection,
+    ObjectDetection,
     SpeciesClassification,
 )
+
+
+def _next_new_classification_id(session: Session) -> int:
+    """Return the next id of a classification of a detection added by a user."""
+
+    return session.scalar(select(Sequence("new_classification_id_seq").next_value()))
 
 
 class SpeciesClassificationCRUD(CRUDBase[SpeciesClassification]):
@@ -79,12 +90,23 @@ class ClassificationCorrectionCRUD(CRUDBase[ClassificationCorrection]):
         comment: str | None = None,
         last_updated: datetime | None = None,
         action: Literal["add", "update"] = "update",
+        object_detection_id: int | None = None,
     ) -> ClassificationCorrection:
         """Insert a new classification_correction row and return the persisted object.
-        Its daily_analysis_warning tells if the daily analysis couldn't be updated."""
+        Its daily_analysis_warning tells if the daily analysis couldn't be updated.
+
+        A correction is of exactly one of: a model classification
+        (species_classification_id), a model detection (object_detection_id, e.g. one
+        without classification) or a detection added by a user (new_obj_det_id).
+
+        Low level, for tests and scripts: it doesn't check the row against the
+        detection or the user's other corrections. The app should use
+        correct_existing_classification, or add a detection with its species by
+        detection_correction_crud.add_user_defined_detection, instead."""
 
         classification_correction = ClassificationCorrection(
             species_classification_id=species_classification_id,
+            object_detection_id=object_detection_id,
             new_obj_det_id=new_obj_det_id,
             app_user_id=app_user_id,
             corrected_taxonomy_id=corrected_taxonomy_id,
@@ -97,18 +119,27 @@ class ClassificationCorrectionCRUD(CRUDBase[ClassificationCorrection]):
         # this only happens when action is "add", species_classification_id is None,
         # and new_obj_det_id is fetched from the newly added detection correction,
         # which is done in the application layer.
-        if species_classification_id is None and action == "add":
+        if object_detection_id is not None:
+            if species_classification_id is not None or new_obj_det_id is not None:
+                raise ValueError(
+                    "object_detection_id can't be given together with "
+                    "species_classification_id or new_obj_det_id."
+                )
+            if action == "add":
+                raise ValueError(
+                    "action must be 'update' for a correction of a model detection."
+                )
+            classification_correction.new_classification_id = None
+        elif species_classification_id is None and action == "add":
             if new_obj_det_id is None:
                 raise ValueError(
                     "new_obj_det_id must be provided when adding a new classification correction "
                     "for a newly added detection correction, "
                 )
 
-            classification_seq = Sequence("new_classification_id_seq")
-            next_new_classification_id = session.scalar(
-                select(classification_seq.next_value())
+            classification_correction.new_classification_id = (
+                _next_new_classification_id(session)
             )
-            classification_correction.new_classification_id = next_new_classification_id
         elif species_classification_id is not None and action != "add":
             # no new classification is added
             if new_obj_det_id is not None:
@@ -151,7 +182,12 @@ class ClassificationCorrectionCRUD(CRUDBase[ClassificationCorrection]):
         **changes: Any,
     ) -> ClassificationCorrection | None:
         """Update a classification_correction row and return the refreshed object, or None if missing.
-        Its daily_analysis_warning tells if the daily analysis couldn't be updated."""
+        Its daily_analysis_warning tells if the daily analysis couldn't be updated.
+
+        Low level, for tests and scripts: it doesn't check the row against the
+        detection or the user's other corrections. The app should use
+        correct_existing_classification, or add a detection with its species by
+        detection_correction_crud.add_user_defined_detection, instead."""
 
         classification_correction = session.get(
             self.model, classification_correction_id
@@ -243,6 +279,12 @@ class ClassificationCorrectionCRUD(CRUDBase[ClassificationCorrection]):
                 return None
             return classification.object_detection.image_capture_id
 
+        if classification_correction.object_detection_id is not None:
+            detection = session.get(
+                ObjectDetection, classification_correction.object_detection_id
+            )
+            return None if detection is None else detection.image_capture_id
+
         detection_correction = session.scalars(
             select(DetectionCorrection).where(
                 DetectionCorrection.new_detection_id
@@ -252,6 +294,119 @@ class ClassificationCorrectionCRUD(CRUDBase[ClassificationCorrection]):
         if detection_correction is None:
             return None
         return detection_correction.image_capture_id
+
+    def correct_existing_classification(
+        self,
+        session: Session,
+        *,
+        app_user_id: int,
+        corrected_taxonomy_id: int,
+        object_detection_id: int | None = None,
+        new_obj_det_id: int | None = None,
+        comment: str | None = None,
+    ) -> ClassificationCorrection:
+        """Set the species of a detection, in one transaction with the daily analysis.
+        Give exactly one of object_detection_id, for a detection of a model (A), or
+        new_obj_det_id, the new_detection_id of a detection added by a user (B).
+
+        (A) A model detection: the user's species correction of it is created, or
+        updated if the user already made one, with action "update". It points at the
+        detection itself (object_detection_id), not at one of its classifications, so
+        that a detection without classification can get a species too. If the
+        detection also has species corrections stored on its classifications, the
+        daily analysis uses the one made last, wherever it is stored.
+
+        (B) An added detection: it has a single species row, which is updated and
+        belongs to app_user_id, the latest editor. Its action stays "add".
+        The row is created if the detection has none yet.
+
+        Raises ValueError if the detection doesn't exist. The daily_analysis_warning
+        of the result tells if the daily analysis couldn't be updated."""
+
+        if (object_detection_id is None) == (new_obj_det_id is None):
+            raise ValueError(
+                "Give exactly one of object_detection_id and new_obj_det_id."
+            )
+
+        if object_detection_id is not None:
+            # the lock keeps edits of the same detection from racing each other
+            detection = session.get(
+                ObjectDetection, object_detection_id, with_for_update=True
+            )
+            if detection is None:
+                raise ValueError(f"Detection {object_detection_id} does not exist.")
+            image_capture_id = detection.image_capture_id
+            correction = session.scalar(
+                select(ClassificationCorrection).filter_by(
+                    object_detection_id=object_detection_id, app_user_id=app_user_id
+                )
+            )
+            if correction is None:
+                correction = ClassificationCorrection(
+                    object_detection_id=object_detection_id,
+                    new_classification_id=None,
+                    app_user_id=app_user_id,
+                    action="update",
+                )
+                session.add(correction)
+        else:
+            detection_correction = session.scalar(
+                select(DetectionCorrection)
+                .filter_by(new_detection_id=new_obj_det_id)
+                .with_for_update()
+            )
+            if detection_correction is None:
+                raise ValueError(f"Added detection {new_obj_det_id} does not exist.")
+            image_capture_id = detection_correction.image_capture_id
+            correction = _latest(detection_correction.classification_corrections)
+            if correction is None:
+                correction = self._add_user_defined_classification(
+                    session,
+                    detection_correction=detection_correction,
+                    app_user_id=app_user_id,
+                    corrected_taxonomy_id=corrected_taxonomy_id,
+                )
+            correction.app_user_id = app_user_id
+
+        correction.corrected_taxonomy_id = corrected_taxonomy_id
+        if comment is not None:
+            correction.comment = comment
+        correction.last_updated = func.now()
+
+        correction.daily_analysis_warning = (
+            daily_analysis_result_crud.commit_with_recompute(session, image_capture_id)
+        )
+        session.refresh(correction)
+        return correction
+
+    def _add_user_defined_classification(
+        self,
+        session: Session,
+        *,
+        detection_correction: DetectionCorrection,
+        app_user_id: int,
+        corrected_taxonomy_id: int,
+        comment: str | None = None,
+    ) -> ClassificationCorrection:
+        """Add the species of a detection added by a user, with action "add", to the
+        session without committing. Only called together with adding the detection
+        (see DetectionCorrectionCRUD.add_user_defined_detection) or, for an added
+        detection still without species, by correct_existing_classification."""
+
+        correction = ClassificationCorrection(
+            species_classification_id=None,
+            object_detection_id=None,
+            new_obj_det_id=detection_correction.new_detection_id,
+            new_classification_id=_next_new_classification_id(session),
+            app_user_id=app_user_id,
+            corrected_taxonomy_id=corrected_taxonomy_id,
+            comment=comment,
+            action="add",
+        )
+        # through the relationship, so the detection is inserted first
+        correction.detection_correction = detection_correction
+        session.add(correction)
+        return correction
 
 
 # Create instances of the CRUD classes for use in other parts of the application

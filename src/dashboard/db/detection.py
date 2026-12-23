@@ -10,6 +10,7 @@ from dashboard.db.crud import CRUDBase
 
 from . import utils
 from .analysis_result import CorrectionDeleteResult, daily_analysis_result_crud
+from .classification import classification_correction_crud
 from .data_model import DetectionCorrection, ObjectDetection, SpeciesClassification
 
 
@@ -91,7 +92,11 @@ class DetectionCorrectionCRUD(CRUDBase[DetectionCorrection]):
         action: Literal["add", "update", "remove"] = "update",
     ) -> DetectionCorrection:
         """Insert a new detection_correction row and return the persisted object.
-        Its daily_analysis_warning tells if the daily analysis couldn't be updated."""
+        Its daily_analysis_warning tells if the daily analysis couldn't be updated.
+
+        Low level, for tests and scripts: it doesn't check the row against the
+        detection or the user's other corrections. The app should use
+        correct_existing_detection or add_user_defined_detection instead."""
 
         detection_correction = DetectionCorrection(
             object_detection_id=object_detection_id,
@@ -141,7 +146,11 @@ class DetectionCorrectionCRUD(CRUDBase[DetectionCorrection]):
         self, session: Session, detection_correction_id: int, **changes: Any
     ) -> DetectionCorrection | None:
         """Update a detection_correction row and return the refreshed object, or None if missing.
-        Its daily_analysis_warning tells if the daily analysis couldn't be updated."""
+        Its daily_analysis_warning tells if the daily analysis couldn't be updated.
+
+        Low level, for tests and scripts: it doesn't check the row against the
+        detection or the user's other corrections. The app should use
+        correct_existing_detection or add_user_defined_detection instead."""
 
         detection_correction = session.get(DetectionCorrection, detection_correction_id)
         if detection_correction is None:
@@ -212,6 +221,148 @@ class DetectionCorrectionCRUD(CRUDBase[DetectionCorrection]):
                 session, image_capture_id
             ),
         )
+
+    def correct_existing_detection(
+        self,
+        session: Session,
+        *,
+        app_user_id: int,
+        object_detection_id: int | None = None,
+        new_detection_id: int | None = None,
+        corrected_bbox: Any = None,
+        corrected_class: str | None = None,
+        comment: str | None = None,
+        action: Literal["update", "remove"] = "update",
+    ) -> DetectionCorrection | CorrectionDeleteResult:
+        """Change the box or class of a detection, or remove it, in one transaction
+        with the daily analysis.
+
+        Give exactly one of object_detection_id, for a detection of a model (A),
+        or new_detection_id, for a detection added by a user (B).
+
+        (A) A model detection: the user's correction of it is created or updated, with
+        the given action. If corrected_bbox or corrected_class is not given, its
+        current value is kept. Updating a removed detection
+        brings it back with action "update". The correction is returned.
+
+        (B) An added detection: it has a single row, so the row is updated in place
+        and belongs to app_user_id, the latest editor; its action stays "add".
+        Removing it deletes the row with its species, and a CorrectionDeleteResult
+        is returned.
+
+        Raises ValueError if the detection doesn't exist. Either result has a
+        daily_analysis_warning, which tells if the daily analysis couldn't be updated.
+        To undo the correction of a model detection, delete it with delete()."""
+
+        if (object_detection_id is None) == (new_detection_id is None):
+            raise ValueError(
+                "Give exactly one of object_detection_id and new_detection_id."
+            )
+        if action not in ("update", "remove"):
+            raise ValueError("action must be 'update' or 'remove'.")
+
+        if object_detection_id is not None:
+            # the lock keeps edits of the same detection from racing each other
+            detection = session.get(
+                ObjectDetection, object_detection_id, with_for_update=True
+            )
+            if detection is None:
+                raise ValueError(f"Detection {object_detection_id} does not exist.")
+            correction = session.scalar(
+                select(DetectionCorrection).filter_by(
+                    object_detection_id=object_detection_id, app_user_id=app_user_id
+                )
+            )
+            if correction is None:
+                correction = DetectionCorrection(
+                    object_detection_id=detection.id,
+                    new_detection_id=None,
+                    image_capture_id=detection.image_capture_id,
+                    det_model_id=detection.det_model_id,
+                    app_user_id=app_user_id,
+                    corrected_bbox=detection.bbox,
+                    corrected_class=detection.detected_class,
+                )
+                session.add(correction)
+            correction.action = action
+        else:
+            correction = session.scalar(
+                select(DetectionCorrection)
+                .filter_by(new_detection_id=new_detection_id)
+                .with_for_update()
+            )
+            if correction is None:
+                raise ValueError(f"Added detection {new_detection_id} does not exist.")
+            if action == "remove":
+                return self.delete(session, correction.id)
+            correction.app_user_id = app_user_id
+
+        if corrected_bbox is not None:
+            correction.corrected_bbox = corrected_bbox
+        if corrected_class is not None:
+            correction.corrected_class = corrected_class
+        if comment is not None:
+            correction.comment = comment
+        correction.last_updated = func.now()
+
+        correction.daily_analysis_warning = (
+            daily_analysis_result_crud.commit_with_recompute(
+                session, correction.image_capture_id
+            )
+        )
+        session.refresh(correction)
+        return correction
+
+    def add_user_defined_detection(
+        self,
+        session: Session,
+        *,
+        image_capture_id: int,
+        det_model_id: int,
+        app_user_id: int,
+        corrected_bbox: Any,
+        corrected_taxonomy_id: int,
+        corrected_class: str = "animal",
+        comment: str | None = None,
+    ) -> DetectionCorrection:
+        """Add a detection missed by the models, together with its species, in one
+        transaction with the daily analysis.
+
+        The detection gets a new_detection_id, its species a new_classification_id.
+        Both rows get action "add"
+        (in detection_correction and classification_correction)
+
+        det_model_id is the detection model the added detection is counted for.
+        The daily_analysis_warning of the result tells if the daily analysis couldn't
+        be updated. Change its species later with
+        classification_correction_crud.correct_existing_classification."""
+
+        correction = DetectionCorrection(
+            object_detection_id=None,
+            new_detection_id=session.scalar(
+                select(Sequence("new_detection_id_seq").next_value())
+            ),
+            image_capture_id=image_capture_id,
+            det_model_id=det_model_id,
+            app_user_id=app_user_id,
+            corrected_bbox=corrected_bbox,
+            corrected_class=corrected_class,
+            comment=comment,
+            action="add",
+        )
+        session.add(correction)
+        classification_correction_crud._add_user_defined_classification(
+            session,
+            detection_correction=correction,
+            app_user_id=app_user_id,
+            corrected_taxonomy_id=corrected_taxonomy_id,
+        )
+
+        correction.daily_analysis_warning = (
+            daily_analysis_result_crud.commit_with_recompute(session, image_capture_id)
+        )
+        session.refresh(correction)
+        return correction
 
 
 # create instances of ObjectDetectionCRUD and DetectionCorrectionCRUD to be used in other modules
