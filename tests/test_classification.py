@@ -9,7 +9,13 @@ from dashboard.db import (
 )
 from dashboard.db.data_model import ClassificationCorrection
 
-from .analysis_result.helpers import add_detection, compute, count_rows, species_counts
+from .analysis_result.helpers import (
+    add_detection,
+    add_detection_correction,
+    compute,
+    count_rows,
+    species_counts,
+)
 
 
 # test for SpeciesClassificationCRUD
@@ -210,9 +216,10 @@ def test_update_missing_classification_correction_returns_none(
     "reference",
     [
         {"species_classification_id": 999_999},
+        {"object_detection_id": 999_999},
         {"species_classification_id": None, "new_obj_det_id": 999_999},
     ],
-    ids=["missing_classification", "missing_added_detection"],
+    ids=["missing_classification", "missing_detection", "missing_added_detection"],
 )
 def test_image_of_correction_with_missing_reference_is_none(get_session, reference):
     correction = ClassificationCorrection(**reference)
@@ -279,6 +286,44 @@ def test_an_added_detection_has_one_species_row_of_the_latest_editor(
     assert species_counts(get_session, setup) == {setup.rat.id: 2}
 
 
+def test_an_added_detection_without_species_gets_one(
+    get_session, setup, analyzed_image, analyzed_detection
+):
+    added = add_detection_correction(get_session, setup, analyzed_image)
+    assert count_rows(get_session, ClassificationCorrection) == 0
+
+    correction = classification_correction_crud.correct_existing_classification(
+        get_session,
+        app_user_id=setup.user2.id,
+        new_obj_det_id=added.new_detection_id,
+        corrected_taxonomy_id=setup.mouse.id,
+    )
+
+    assert count_rows(get_session, ClassificationCorrection) == 1
+    assert correction.new_obj_det_id == added.new_detection_id
+    assert correction.new_classification_id is not None
+    assert (correction.app_user_id, correction.action) == (setup.user2.id, "add")
+    # the model's rat and the added detection, now a mouse
+    assert species_counts(get_session, setup) == {setup.rat.id: 1, setup.mouse.id: 1}
+
+
+def test_a_species_correction_keeps_its_comment_until_a_new_one_is_given(
+    get_session, setup, analyzed_detection
+):
+    comments = []
+    for changes in ({"comment": "first"}, {}, {"comment": "second"}):
+        correction = classification_correction_crud.correct_existing_classification(
+            get_session,
+            app_user_id=setup.user1.id,
+            object_detection_id=analyzed_detection.id,
+            corrected_taxonomy_id=setup.mouse.id,
+            **changes,
+        )
+        comments.append(correction.comment)
+
+    assert comments == ["first", "first", "second"]
+
+
 @pytest.mark.parametrize(
     "targets",
     [{}, {"object_detection_id": 1, "new_obj_det_id": 1}],
@@ -339,6 +384,40 @@ def test_add_function_refuses_a_species_correction_with_two_targets(
 
     with pytest.raises(ValueError, match="can't be given together"):
         classification_correction_crud.add(get_session, **data)
+
+
+def test_add_function_stores_a_species_correction_of_a_model_detection(
+    get_session, setup, analyzed_detection
+):
+    correction = classification_correction_crud.add(
+        get_session,
+        species_classification_id=None,
+        object_detection_id=analyzed_detection.id,
+        new_obj_det_id=None,
+        app_user_id=setup.user1.id,
+        corrected_taxonomy_id=setup.mouse.id,
+    )
+
+    assert correction.object_detection_id == analyzed_detection.id
+    assert correction.new_classification_id is None
+    assert correction.action == "update"
+    # the daily analysis of the detection's image is updated
+    assert species_counts(get_session, setup) == {setup.mouse.id: 1}
+
+
+def test_add_function_refuses_to_add_a_species_to_a_model_detection(
+    get_session, setup, analyzed_detection
+):
+    with pytest.raises(ValueError, match="action must be 'update'"):
+        classification_correction_crud.add(
+            get_session,
+            species_classification_id=None,
+            object_detection_id=analyzed_detection.id,
+            new_obj_det_id=None,
+            app_user_id=setup.user1.id,
+            corrected_taxonomy_id=setup.mouse.id,
+            action="add",
+        )
 
 
 def test_deleting_a_detection_deletes_its_species_corrections(
