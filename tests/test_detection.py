@@ -220,6 +220,22 @@ def test_a_new_correction_keeps_what_was_not_given(
     )
 
 
+def test_a_detection_correction_keeps_its_comment_until_a_new_one_is_given(
+    get_session, setup, analyzed_detection
+):
+    comments = []
+    for changes in ({"comment": "first"}, {}, {"comment": "second"}):
+        correction = detection_correction_crud.correct_existing_detection(
+            get_session,
+            app_user_id=setup.user1.id,
+            object_detection_id=analyzed_detection.id,
+            **changes,
+        )
+        comments.append(correction.comment)
+
+    assert comments == ["first", "first", "second"]
+
+
 def test_users_correct_a_model_detection_separately(
     get_session, setup, analyzed_detection
 ):
