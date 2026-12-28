@@ -316,9 +316,9 @@ class ClassificationCorrectionCRUD(CRUDBase[ClassificationCorrection]):
         detection also has species corrections stored on its classifications, the
         daily analysis uses the one made last, wherever it is stored.
 
-        (B) An added detection: its species row is updated and belongs to app_user_id,
-        the latest editor. If legacy edits left several rows, reuse the editor's row
-        when present. Its action stays "add". Create a row if there is none yet.
+        (B) An added detection: it has a single species row, which is updated and
+        belongs to app_user_id, the latest editor. Its action stays "add".
+        The row is created if the detection has none yet.
 
         Raises ValueError if the detection doesn't exist. The daily_analysis_warning
         of the result tells if the daily analysis couldn't be updated."""
@@ -328,74 +328,41 @@ class ClassificationCorrectionCRUD(CRUDBase[ClassificationCorrection]):
                 "Give exactly one of object_detection_id and new_obj_det_id."
             )
 
-        target: ObjectDetection | DetectionCorrection | None
         if object_detection_id is not None:
             # the lock keeps edits of the same detection from racing each other
-            target = session.get(
+            detection = session.get(
                 ObjectDetection, object_detection_id, with_for_update=True
             )
-            if target is None:
+            if detection is None:
                 raise ValueError(f"Detection {object_detection_id} does not exist.")
-        else:
-            target = session.scalar(
-                select(DetectionCorrection)
-                .filter_by(new_detection_id=new_obj_det_id)
-                .with_for_update()
-            )
-            if target is None:
-                raise ValueError(f"Added detection {new_obj_det_id} does not exist.")
-
-        correction = self._stage_classification_correction(
-            session,
-            detection=target,
-            app_user_id=app_user_id,
-            corrected_taxonomy_id=corrected_taxonomy_id,
-            comment=comment,
-        )
-        correction.daily_analysis_warning = (
-            daily_analysis_result_crud.commit_with_recompute(
-                session, target.image_capture_id
-            )
-        )
-        session.refresh(correction)
-        return correction
-
-    def _stage_classification_correction(
-        self,
-        session: Session,
-        *,
-        detection: ObjectDetection | DetectionCorrection,
-        app_user_id: int,
-        corrected_taxonomy_id: int,
-        comment: str | None = None,
-    ) -> ClassificationCorrection:
-        """Set the species of a locked detection without committing."""
-        if isinstance(detection, ObjectDetection):
+            image_capture_id = detection.image_capture_id
             correction = session.scalar(
                 select(ClassificationCorrection).filter_by(
-                    object_detection_id=detection.id, app_user_id=app_user_id
+                    object_detection_id=object_detection_id, app_user_id=app_user_id
                 )
             )
             if correction is None:
                 correction = ClassificationCorrection(
-                    object_detection_id=detection.id,
+                    object_detection_id=object_detection_id,
                     new_classification_id=None,
                     app_user_id=app_user_id,
                     action="update",
                 )
                 session.add(correction)
         else:
-            corrections = detection.classification_corrections
-            correction = next(
-                (saved for saved in corrections if saved.app_user_id == app_user_id),
-                None,
+            detection_correction = session.scalar(
+                select(DetectionCorrection)
+                .filter_by(new_detection_id=new_obj_det_id)
+                .with_for_update()
             )
-            if correction is None:
-                correction = _latest(corrections)
+            if detection_correction is None:
+                raise ValueError(f"Added detection {new_obj_det_id} does not exist.")
+            image_capture_id = detection_correction.image_capture_id
+            correction = _latest(detection_correction.classification_corrections)
             if correction is None:
                 correction = self._add_user_defined_classification(
                     session,
-                    detection_correction=detection,
+                    detection_correction=detection_correction,
                     app_user_id=app_user_id,
                     corrected_taxonomy_id=corrected_taxonomy_id,
                 )
@@ -404,8 +371,12 @@ class ClassificationCorrectionCRUD(CRUDBase[ClassificationCorrection]):
         correction.corrected_taxonomy_id = corrected_taxonomy_id
         if comment is not None:
             correction.comment = comment
-        # Record the edit after acquiring the detection lock.
-        correction.last_updated = func.clock_timestamp()
+        correction.last_updated = func.now()
+
+        correction.daily_analysis_warning = (
+            daily_analysis_result_crud.commit_with_recompute(session, image_capture_id)
+        )
+        session.refresh(correction)
         return correction
 
     def _add_user_defined_classification(

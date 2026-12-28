@@ -306,11 +306,8 @@ def test_an_added_detection_is_one_transaction(
     assert count_rows(get_session, ClassificationCorrection) == 0
 
 
-@pytest.mark.parametrize(
-    "change_species", [False, True], ids=["box-only", "box-and-species"]
-)
 def test_an_added_detection_is_edited_in_place_by_the_latest_editor(
-    get_session, setup, add_user_mouse, change_species
+    get_session, setup, add_user_mouse
 ):
     added = add_user_mouse()
 
@@ -319,20 +316,12 @@ def test_an_added_detection_is_edited_in_place_by_the_latest_editor(
         app_user_id=setup.user2.id,
         new_detection_id=added.new_detection_id,
         corrected_bbox=BBOX,
-        corrected_taxonomy_id=setup.rat.id if change_species else None,
     )
 
     assert edited.id == added.id
     assert count_rows(get_session, DetectionCorrection) == 1
     assert (edited.app_user_id, edited.corrected_bbox) == (setup.user2.id, BBOX)
     assert edited.action == "add"
-    (species,) = edited.classification_corrections
-    expected_user = setup.user2 if change_species else setup.user1
-    expected_taxonomy = setup.rat if change_species else setup.mouse
-    assert (species.app_user_id, species.corrected_taxonomy_id) == (
-        expected_user.id,
-        expected_taxonomy.id,
-    )
 
 
 def test_a_removed_added_detection_is_deleted_with_its_species(
@@ -370,37 +359,6 @@ def test_a_detection_correction_keeps_the_species_correction(
     )
 
     assert species_counts(get_session, setup) == {setup.mouse.id: 1}
-
-
-def test_a_box_and_species_can_be_corrected_together(
-    get_session, setup, analyzed_detection
-):
-    edited = detection_correction_crud.correct_existing_detection(
-        get_session,
-        app_user_id=setup.user1.id,
-        object_detection_id=analyzed_detection.id,
-        corrected_bbox=NEW_BBOX,
-        corrected_taxonomy_id=setup.mouse.id,
-    )
-    assert edited.corrected_bbox == NEW_BBOX
-    assert count_rows(get_session, ClassificationCorrection) == 1
-    assert species_counts(get_session, setup) == {setup.mouse.id: 1}
-
-
-def test_an_invalid_species_rolls_back_the_box_edit(
-    get_session, setup, analyzed_detection
-):
-    with pytest.raises(IntegrityError, match="taxonomy"):
-        detection_correction_crud.correct_existing_detection(
-            get_session,
-            app_user_id=setup.user1.id,
-            object_detection_id=analyzed_detection.id,
-            corrected_bbox=NEW_BBOX,
-            corrected_taxonomy_id=setup.mouse.id + 100,
-        )
-    assert count_rows(get_session, DetectionCorrection) == 0
-    assert count_rows(get_session, ClassificationCorrection) == 0
-    assert species_counts(get_session, setup) == {setup.rat.id: 1}
 
 
 @pytest.mark.parametrize(

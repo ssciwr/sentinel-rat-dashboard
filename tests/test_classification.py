@@ -307,30 +307,6 @@ def test_an_added_detection_without_species_gets_one(
     assert species_counts(get_session, setup) == {setup.rat.id: 1, setup.mouse.id: 1}
 
 
-def test_an_earlier_reviewer_can_relabel_a_legacy_box(
-    get_session, setup, analyzed_detection, add_user_mouse
-):
-    added = add_user_mouse()
-    (initial,) = added.classification_corrections
-    legacy = classification_correction_crud.add(
-        get_session,
-        species_classification_id=None,
-        new_obj_det_id=added.new_detection_id,
-        app_user_id=setup.user2.id,
-        corrected_taxonomy_id=setup.rat.id,
-        action="add",
-    )
-    saved = classification_correction_crud.correct_existing_classification(
-        get_session,
-        new_obj_det_id=added.new_detection_id,
-        app_user_id=setup.user1.id,
-        corrected_taxonomy_id=setup.mouse.id,
-    )
-    assert saved.id == initial.id
-    assert legacy.app_user_id == setup.user2.id
-    assert species_counts(get_session, setup) == {setup.rat.id: 1, setup.mouse.id: 1}
-
-
 def test_a_species_correction_keeps_its_comment_until_a_new_one_is_given(
     get_session, setup, analyzed_detection
 ):

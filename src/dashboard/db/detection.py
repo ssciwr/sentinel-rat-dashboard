@@ -231,13 +231,11 @@ class DetectionCorrectionCRUD(CRUDBase[DetectionCorrection]):
         new_detection_id: int | None = None,
         corrected_bbox: Any = None,
         corrected_class: str | None = None,
-        corrected_taxonomy_id: int | None = None,
         comment: str | None = None,
         action: Literal["update", "remove"] = "update",
     ) -> DetectionCorrection | CorrectionDeleteResult:
-        """Change the box, class or species of a detection, or remove it, in one
-        transaction with the daily analysis. Omit corrected_taxonomy_id to keep
-        the saved species.
+        """Change the box or class of a detection, or remove it, in one transaction
+        with the daily analysis.
 
         Give exactly one of object_detection_id, for a detection of a model (A),
         or new_detection_id, for a detection added by a user (B).
@@ -262,10 +260,7 @@ class DetectionCorrectionCRUD(CRUDBase[DetectionCorrection]):
             )
         if action not in ("update", "remove"):
             raise ValueError("action must be 'update' or 'remove'.")
-        if action == "remove" and corrected_taxonomy_id is not None:
-            raise ValueError("A removed detection cannot be assigned a species.")
 
-        species_target: ObjectDetection | DetectionCorrection
         if object_detection_id is not None:
             # the lock keeps edits of the same detection from racing each other
             detection = session.get(
@@ -273,7 +268,6 @@ class DetectionCorrectionCRUD(CRUDBase[DetectionCorrection]):
             )
             if detection is None:
                 raise ValueError(f"Detection {object_detection_id} does not exist.")
-            species_target = detection
             correction = session.scalar(
                 select(DetectionCorrection).filter_by(
                     object_detection_id=object_detection_id, app_user_id=app_user_id
@@ -301,17 +295,7 @@ class DetectionCorrectionCRUD(CRUDBase[DetectionCorrection]):
                 raise ValueError(f"Added detection {new_detection_id} does not exist.")
             if action == "remove":
                 return self.delete(session, correction.id)
-            species_target = correction
             correction.app_user_id = app_user_id
-
-        if corrected_taxonomy_id is not None:
-            with session.no_autoflush:
-                classification_correction_crud._stage_classification_correction(
-                    session,
-                    detection=species_target,
-                    app_user_id=app_user_id,
-                    corrected_taxonomy_id=corrected_taxonomy_id,
-                )
 
         if corrected_bbox is not None:
             correction.corrected_bbox = corrected_bbox
