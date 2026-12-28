@@ -230,20 +230,19 @@ class DetectionCorrectionCRUD(CRUDBase[DetectionCorrection]):
         object_detection_id: int | None = None,
         new_detection_id: int | None = None,
         corrected_bbox: Any = None,
-        corrected_class: str | None = None,
         comment: str | None = None,
         action: Literal["update", "remove"] = "update",
     ) -> DetectionCorrection | CorrectionDeleteResult:
-        """Change the box or class of a detection, or remove it, in one transaction
-        with the daily analysis.
+        """Move, resize or remove a detection in one transaction with the daily analysis.
+        Use correct_existing_classification to change its taxonomy.
 
         Give exactly one of object_detection_id, for a detection of a model (A),
         or new_detection_id, for a detection added by a user (B).
 
         (A) A model detection: the user's correction of it is created or updated, with
-        the given action. If corrected_bbox or corrected_class is not given, its
-        current value is kept. Updating a removed detection
-        brings it back with action "update". The correction is returned.
+        the given action. If corrected_bbox is omitted, the current box is kept.
+        Updating a removed detection brings it back with action "update".
+        The correction is returned.
 
         (B) An added detection: it has a single row, so the row is updated in place
         and belongs to app_user_id, the latest editor; its action stays "add".
@@ -299,8 +298,6 @@ class DetectionCorrectionCRUD(CRUDBase[DetectionCorrection]):
 
         if corrected_bbox is not None:
             correction.corrected_bbox = corrected_bbox
-        if corrected_class is not None:
-            correction.corrected_class = corrected_class
         if comment is not None:
             correction.comment = comment
         correction.last_updated = func.now()

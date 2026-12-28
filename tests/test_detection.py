@@ -190,17 +190,20 @@ def test_a_model_detection_is_corrected_once_per_user(
         get_session,
         app_user_id=setup.user1.id,
         object_detection_id=analyzed_detection.id,
-        corrected_class="rodent",
+        corrected_bbox=BBOX,
     )
 
     assert second.id == first.id
     assert count_rows(get_session, DetectionCorrection) == 1
-    # the ids come from the detection, the box is kept when only the class changes
+    # the ids come from the detection
     assert (second.image_capture_id, second.det_model_id) == (
         analyzed_detection.image_capture_id,
         analyzed_detection.det_model_id,
     )
-    assert (second.corrected_bbox, second.corrected_class) == (NEW_BBOX, "rodent")
+    assert (second.corrected_bbox, second.corrected_class) == (
+        BBOX,
+        analyzed_detection.detected_class,
+    )
     assert second.action == "update"
     assert second.daily_analysis_warning is None
 
