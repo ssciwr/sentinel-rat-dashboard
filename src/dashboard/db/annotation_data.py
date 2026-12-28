@@ -90,6 +90,9 @@ def load_annotation_data(session: Session, camera_id: int, day: str) -> Annotati
             selectinload(ImageCapture.object_detections).selectinload(
                 ObjectDetection.detection_corrections
             ),
+            selectinload(ImageCapture.object_detections).selectinload(
+                ObjectDetection.classification_corrections
+            ),
             selectinload(ImageCapture.object_detections)
             .selectinload(ObjectDetection.species_classifications)
             .selectinload(SpeciesClassification.classification_corrections),

@@ -6,6 +6,7 @@ from itertools import count
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy import func, select
 
 from dashboard.db import (
     analysis_day_crud,
@@ -22,6 +23,8 @@ from dashboard.db.analysis_result import day_bounds
 TZ = "Europe/Berlin"
 DAY = date(2026, 10, 1)
 BBOX = {"x_min": 0.1, "y_min": 0.1, "x_max": 0.3, "y_max": 0.3}
+# a box corrected or added by a user
+NEW_BBOX = {"x_min": 0.2, "y_min": 0.2, "x_max": 0.4, "y_max": 0.4}
 
 _image_number = count()
 
@@ -182,3 +185,19 @@ def day_image_counts(session, day=DAY):
 
 def compute(session, day=DAY, **kwargs):
     return daily_analysis_result_crud.compute_daily_results(session, day, TZ, **kwargs)
+
+
+def count_rows(session, model):
+    """Number of rows of a table."""
+    return session.scalar(select(func.count()).select_from(model))
+
+
+def species_counts(session, setup):
+    """{taxonomy_id: number of detections} of the day, of camera1 and det_model."""
+    return {
+        taxonomy_id: count
+        for (camera_id, det_model_id, taxonomy_id), (count, _) in detection_totals(
+            session
+        ).items()
+        if camera_id == setup.camera1.id and det_model_id == setup.det_model.id
+    }
