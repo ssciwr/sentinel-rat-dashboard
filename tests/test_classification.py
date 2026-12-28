@@ -268,22 +268,38 @@ def test_a_detection_without_classification_gets_a_species(
     assert species_counts(get_session, setup) == {setup.rat.id: 1}
 
 
-def test_an_added_detection_has_one_species_row_of_the_latest_editor(
+def test_reviewers_keep_their_own_species_rows_for_an_added_detection(
     get_session, setup, analyzed_detection, add_user_mouse
 ):
     added = add_user_mouse()
+    (original,) = added.classification_corrections
 
-    correction = classification_correction_crud.correct_existing_classification(
+    other = classification_correction_crud.correct_existing_classification(
         get_session,
         app_user_id=setup.user2.id,
         new_obj_det_id=added.new_detection_id,
         corrected_taxonomy_id=setup.rat.id,
     )
 
-    assert count_rows(get_session, ClassificationCorrection) == 1
-    assert (correction.app_user_id, correction.action) == (setup.user2.id, "add")
-    # the model's rat and the added detection, now a rat too
     assert species_counts(get_session, setup) == {setup.rat.id: 2}
+    saved = classification_correction_crud.correct_existing_classification(
+        get_session,
+        app_user_id=setup.user1.id,
+        new_obj_det_id=added.new_detection_id,
+        corrected_taxonomy_id=setup.mouse.id,
+    )
+
+    assert count_rows(get_session, ClassificationCorrection) == 2
+    assert (saved.id, saved.app_user_id, saved.action) == (
+        original.id,
+        setup.user1.id,
+        "add",
+    )
+    assert (other.app_user_id, other.corrected_taxonomy_id) == (
+        setup.user2.id,
+        setup.rat.id,
+    )
+    assert species_counts(get_session, setup) == {setup.rat.id: 1, setup.mouse.id: 1}
 
 
 def test_an_added_detection_without_species_gets_one(

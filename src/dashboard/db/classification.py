@@ -316,9 +316,9 @@ class ClassificationCorrectionCRUD(CRUDBase[ClassificationCorrection]):
         detection also has species corrections stored on its classifications, the
         daily analysis uses the one made last, wherever it is stored.
 
-        (B) An added detection: it has a single species row, which is updated and
-        belongs to app_user_id, the latest editor. Its action stays "add".
-        The row is created if the detection has none yet.
+        (B) An added detection: update the latest species row by app_user_id,
+        or create one for that user. Its action stays "add". The latest species
+        correction across all users determines the species.
 
         Raises ValueError if the detection doesn't exist. The daily_analysis_warning
         of the result tells if the daily analysis couldn't be updated."""
@@ -358,7 +358,13 @@ class ClassificationCorrectionCRUD(CRUDBase[ClassificationCorrection]):
             if detection_correction is None:
                 raise ValueError(f"Added detection {new_obj_det_id} does not exist.")
             image_capture_id = detection_correction.image_capture_id
-            correction = _latest(detection_correction.classification_corrections)
+            correction = _latest(
+                [
+                    saved
+                    for saved in detection_correction.classification_corrections
+                    if saved.app_user_id == app_user_id
+                ]
+            )
             if correction is None:
                 correction = self._add_user_defined_classification(
                     session,
@@ -366,7 +372,6 @@ class ClassificationCorrectionCRUD(CRUDBase[ClassificationCorrection]):
                     app_user_id=app_user_id,
                     corrected_taxonomy_id=corrected_taxonomy_id,
                 )
-            correction.app_user_id = app_user_id
 
         correction.corrected_taxonomy_id = corrected_taxonomy_id
         if comment is not None:
