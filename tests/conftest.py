@@ -16,7 +16,12 @@ from dashboard.db import (
     daily_analysis_result_crud,
     detection_correction_crud,
     detection_crud,
+    env_data_crud,
+    env_variable_crud,
     event_crud,
+    field_crud,
+    habitat_event_crud,
+    habitat_event_type_crud,
     image_crud,
     ml_model_crud,
     taxonomy_crud,
@@ -104,7 +109,12 @@ def clean_db(get_session):
                 classification_correction,
                 analysis_day,
                 daily_analysis_result,
-                event
+                event,
+                env_variable,
+                env_data,
+                field,
+                habitat_event_type,
+                habitat_event
             RESTART IDENTITY CASCADE;
             ALTER SEQUENCE new_detection_id_seq RESTART WITH 1;
             ALTER SEQUENCE new_classification_id_seq RESTART WITH 1;
@@ -709,3 +719,213 @@ def created_multi_events(get_session, event_data, created_event):
         return event_crud.select(get_session)
 
     return _create_events
+
+
+@pytest.fixture
+def env_variable_data():
+    return {
+        "create": {
+            "name": "temperature",
+            "daily_stat": "mean",
+            "unit": "°C",
+            "description": "Mean air temperature of the day",
+        },
+        "create_another": {
+            "name": "temperature",
+            "daily_stat": "max",
+            "unit": "°C",
+        },
+        "update": {
+            "unit": "K",
+            "description": "Mean air temperature of the day, in kelvin",
+        },
+    }
+
+
+@pytest.fixture
+def created_env_variable(get_session, env_variable_data):
+    def _create_env_variable():
+        return env_variable_crud.add(get_session, **env_variable_data["create"])
+
+    return _create_env_variable
+
+
+@pytest.fixture
+def created_multi_env_variables(get_session, env_variable_data, created_env_variable):
+    def _create_env_variables():
+        created_env_variable()
+        env_variable_crud.add(get_session, **env_variable_data["create_another"])
+        return env_variable_crud.select(get_session)
+
+    return _create_env_variables
+
+
+@pytest.fixture
+def env_data_data():
+    return {
+        "create": {
+            "camera_id": 1,
+            "env_variable_id": 1,
+            "start_time": datetime(2024, 1, 1, 11, 0, 0, tzinfo=UTC),
+            "value": 3.5,
+            "reading_count": 144,
+        },
+        "create_another": {
+            "camera_id": 1,
+            "env_variable_id": 1,
+            "start_time": datetime(2024, 1, 2, 11, 0, 0, tzinfo=UTC),
+            "value": 1.25,
+            "reading_count": 120,  # part of the day is missing
+        },
+        "update": {
+            "value": 4.0,
+            "reading_count": 143,
+        },
+    }
+
+
+@pytest.fixture
+def created_env_data(get_session, env_data_data, created_camera, created_env_variable):
+    def _create_env_data():
+        created_camera()  # the camera of the data
+        created_env_variable()  # the variable statistic of the data
+        return env_data_crud.add(get_session, **env_data_data["create"])
+
+    return _create_env_data
+
+
+@pytest.fixture
+def created_multi_env_data(get_session, env_data_data, created_env_data):
+    def _create_env_data():
+        created_env_data()
+        env_data_crud.add(get_session, **env_data_data["create_another"])
+        return env_data_crud.select(get_session)
+
+    return _create_env_data
+
+
+@pytest.fixture
+def field_data():
+    return {
+        "create": {
+            "name": "North field",
+            "boundary": (
+                "SRID=4326;POLYGON((8.6 49.4, 8.7 49.4, 8.7 49.5, 8.6 49.5, 8.6 49.4))"
+            ),
+            "description": "Maize",
+        },
+        "create_another": {
+            "name": "South field",
+            "boundary": (
+                "SRID=4326;POLYGON((8.6 49.3, 8.7 49.3, 8.7 49.4, 8.6 49.4, 8.6 49.3))"
+            ),
+        },
+        "update": {
+            "name": "North field (east)",
+            "description": "Wheat",
+        },
+    }
+
+
+@pytest.fixture
+def created_field(get_session, field_data):
+    def _create_field():
+        return field_crud.add(get_session, **field_data["create"])
+
+    return _create_field
+
+
+@pytest.fixture
+def created_multi_fields(get_session, field_data, created_field):
+    def _create_fields():
+        created_field()
+        field_crud.add(get_session, **field_data["create_another"])
+        return field_crud.select(get_session)
+
+    return _create_fields
+
+
+@pytest.fixture
+def habitat_event_type_data():
+    return {
+        "create": {
+            "name": "harvesting",
+            "description": "Crops are harvested",
+        },
+        "create_another": {
+            "name": "cultivation",
+        },
+        "update": {
+            "name": "harvest",
+            "description": "Crops are harvested by machine",
+        },
+    }
+
+
+@pytest.fixture
+def created_habitat_event_type(get_session, habitat_event_type_data):
+    def _create_habitat_event_type():
+        return habitat_event_type_crud.add(
+            get_session, **habitat_event_type_data["create"]
+        )
+
+    return _create_habitat_event_type
+
+
+@pytest.fixture
+def created_multi_habitat_event_types(
+    get_session, habitat_event_type_data, created_habitat_event_type
+):
+    def _create_habitat_event_types():
+        created_habitat_event_type()
+        habitat_event_type_crud.add(
+            get_session, **habitat_event_type_data["create_another"]
+        )
+        return habitat_event_type_crud.select(get_session)
+
+    return _create_habitat_event_types
+
+
+@pytest.fixture
+def habitat_event_data():
+    return {
+        "create": {
+            "field_id": 1,
+            "event_type_id": 1,
+            "start_time": datetime(2024, 8, 1, 6, 0, 0, tzinfo=UTC),
+            "end_time": datetime(2024, 8, 3, 18, 0, 0, tzinfo=UTC),
+        },
+        "create_another": {
+            "field_id": 1,
+            "event_type_id": 1,
+            "start_time": datetime(2024, 9, 10, 6, 0, 0, tzinfo=UTC),
+            "end_time": datetime(2024, 9, 11, 18, 0, 0, tzinfo=UTC),
+        },
+        "update": {
+            "end_time": datetime(2024, 8, 4, 12, 0, 0, tzinfo=UTC),
+        },
+    }
+
+
+@pytest.fixture
+def created_habitat_event(
+    get_session, habitat_event_data, created_field, created_habitat_event_type
+):
+    def _create_habitat_event():
+        created_field()  # the field of the event
+        created_habitat_event_type()  # the type of the event
+        return habitat_event_crud.add(get_session, **habitat_event_data["create"])
+
+    return _create_habitat_event
+
+
+@pytest.fixture
+def created_multi_habitat_events(
+    get_session, habitat_event_data, created_habitat_event
+):
+    def _create_habitat_events():
+        created_habitat_event()
+        habitat_event_crud.add(get_session, **habitat_event_data["create_another"])
+        return habitat_event_crud.select(get_session)
+
+    return _create_habitat_events

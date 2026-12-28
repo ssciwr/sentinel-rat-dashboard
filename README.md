@@ -34,7 +34,7 @@ Rscript src/dashboard/create_user.R Rat12
 
 ### Data Model
 
-There are 13 tables in the database, which are defined in `src/dashboard/db/data_model.py`. The data model is illustrated in the following figure (will be updated later):
+There are 18 tables in the database, which are defined in `src/dashboard/db/data_model.py`. The data model is illustrated in the following figure (will be updated later):
 
 ![db-model](docs/figures/sentinel-rat-data-model.png)
 
@@ -62,6 +62,7 @@ CRUD operations are defined in general in `crud.py` and then specialized for eac
 * `classification.py` covers both `SpeciesClassification` and `ClassificationCorrection` tables
 * `image.py`: `image_path` is the original path in the watch folder and never changes. When an image is moved out of the watch folder, `mark_image_as_moved` can record where it is kept on the server in `stored_path`, so the image can still be displayed.
 * `analysis_result.py` contains the CRUD operations for the `DailyAnalysisResult` table, and the daily analysis that fills it together with the `AnalysisDay` and `Event` tables (see [Daily analysis](#daily-analysis)). Data in these tables can be used to generate reports for other intervals, e.g. weekly, monthly, or yearly.
+* `env_data.py` covers both `EnvVariable` and `EnvData` tables, and `habitat.py` covers the `Field`, `HabitatEventType` and `HabitatEvent` tables (see [Environmental and habitat data](#environmental-and-habitat-data)).
 
 Methods implemented in the CRUD classes are summarized in the following table:
 
@@ -85,6 +86,11 @@ Methods implemented in the CRUD classes are summarized in the following table:
 | DailyAnalysisResultCRUD | . | ✓ | . | . | . | . | `compute_daily_results`,<br> `get_by_start`,<br> `pending_days`,<br> `recompute_for_image`,<br> `recompute_all`,<br> `commit_with_recompute` |
 | AnalysisDayCRUD | . | . | . | . | . | . | `get_by_start`,<br> `clear_results` |
 | EventCRUD | . | . | . | . | . | . | `get_by_analysis_day` |
+| EnvVariableCRUD | . | . | . | . | . | . |  |
+| EnvDataCRUD | . | . | . | . | . | . | `add_from_csv`,<br> `get_camera_env_data` |
+| FieldCRUD | . | . | . | . | . | . |  |
+| HabitatEventTypeCRUD | . | . | . | . | . | . |  |
+| HabitatEventCRUD | . | . | . | . | . | . | `get_camera_habitat_events` |
 
 
 
@@ -167,6 +173,41 @@ Deleting an image also deletes its results, so they can't be counted again. Each
 **Existing databases**
 
 `init_db.py` creates missing tables, but does not change existing ones. If data model is changed, drop the updated tables (or the whole database), run `init_db.py`, and rebuild the results of all days with `recompute_all` (`--recompute-all` in sentinel-rat-pipeline).
+
+### Environmental and habitat data
+
+Environmental data (e.g. temperature, humidity, precipitation) comes from sensors connected to the cameras, and habitat data records what happens on the fields the cameras watch (e.g. cultivation, harvesting):
+
+| Table | One row per | Contains |
+| --- | --- | --- |
+| `env_variable` | daily statistic of an environmental variable, e.g. the max of temperature | `name` (e.g. `temperature`), `daily_stat` (`mean`, `min`, `max` or `total`), `unit` and `description`; `name` and `daily_stat` together are unique |
+| `env_data` | camera, variable statistic and analysis day with readings | `start_time` of the day, the daily `value` and the number of readings it was aggregated from (`reading_count`) |
+| `field` | field in the study area | a unique `name`, its `boundary` (a polygon, in the same coordinates as `camera.location`) and `description` |
+| `habitat_event_type` | type of habitat event, e.g. harvesting | a unique `name` and `description` |
+| `habitat_event` | habitat event on a field | `field_id`, `event_type_id`, `start_time` and `end_time` (after `start_time`) |
+
+Each statistic of a variable is a row of `env_variable`, so a new variable or statistic needs no new column. Deleting a camera or a variable deletes its `env_data` rows, and deleting a field or an event type deletes its habitat events.
+
+**Importing environmental data**
+
+`env_data_crud.add_from_csv(session, csv_path=...)` imports a CSV file of one camera, and returns the number of `env_data` rows added or updated:
+
+* The camera is the one named after the folder of the file, e.g. `CAM01/2026-12.csv` is the data of camera `CAM01`.
+* The file has a `time` column (`time_column`) and one column per variable, e.g. `temperature`, `humidity`, `precipitation`; `column_mapping` maps the name of a variable in `env_variable` to its column, if they differ. Columns of other variables are ignored.
+* Times are ISO 8601, e.g. `20261214T190731Z`; a time without a timezone is taken in `tz` (default `ANALYSIS_TZ`), which is the timezone where the camera is placed.
+* There is one reading every 10 minutes. Empty values, `NA` and `NaN` are no readings.
+* The readings are grouped into the same days as the [daily analysis](#daily-analysis) (from `ANALYSIS_TIME` to `ANALYSIS_TIME` in `tz`), so the `start_time` of an `env_data` row is the `start_time` of the `analysis_day` row of the same camera and day. A full day has about 144 readings, and the days the clocks change have 138 or 150.
+* For each variable and day, one `env_data` row is written per statistic of the variable in `env_variable`, e.g. the mean, min and max of temperature.
+* Importing a file again replaces its days, which are aggregated from that file only: each file should hold whole days.
+* A file with an unknown camera, without a time column, or with an invalid time or value raises `ValueError` (with its line), and nothing is imported.
+
+`env_data_crud.get_camera_env_data(session, camera_id=..., start_time=..., end_time=..., tz=None)` returns the `env_data` rows of a camera, with their `env_variable`, for the days that start within the period, from the day that `start_time` falls into.
+
+**Habitat events of a camera**
+
+There is no foreign key between cameras and fields: a camera watches the field whose `boundary` covers its current location, including its edge (`ST_Covers`), so moving a camera needs no update of the habitat data. `habitat_event_crud.get_camera_habitat_events(session, camera_id=..., start_time=..., end_time=..., tz=None)` returns the habitat events of the field of a camera that overlap a period, with their `field` and `event_type`, ordered by `start_time`.
+
+In both functions, a `start_time` or `end_time` without a timezone is taken in `tz` (default `ANALYSIS_TZ`), and `end_time` must not be before `start_time`.
 
 ## Dashboard
 

@@ -9,6 +9,7 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     Interval,
     Sequence,
@@ -39,7 +40,8 @@ class Camera(Base):
     __tablename__ = "camera"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    # unique, so that a camera can be found by its name, e.g. when importing data
+    name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     location: Mapped[Geometry] = mapped_column(
         Geometry(geometry_type="POINT", srid=4326), nullable=False, index=True
     )
@@ -68,6 +70,13 @@ class Camera(Base):
     # relationship to AnalysisDay, whose results and events are deleted with it
     analysis_days = relationship(
         "AnalysisDay",
+        back_populates="camera",
+        cascade=OWNED_RELATIONSHIP_CASCADE,
+    )
+
+    # relationship to EnvData, deleted with the camera
+    env_data = relationship(
+        "EnvData",
         back_populates="camera",
         cascade=OWNED_RELATIONSHIP_CASCADE,
     )
@@ -860,4 +869,189 @@ class Event(Base):
     # relationship to MLModel
     ml_model = relationship(
         "MLModel", back_populates="events", foreign_keys=[det_model_id]
+    )
+
+
+class EnvVariable(Base):
+    """A daily statistic of an environmental variable measured by sensors connected
+    to the cameras, e.g. the mean, min and max of temperature, or the total of
+    precipitation. Each statistic of a variable is one row."""
+
+    __tablename__ = "env_variable"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    # e.g. "temperature", matched against the CSV columns when importing
+    name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+
+    # how the 10-minute readings of a day are aggregated into the daily value
+    daily_stat: Mapped[str] = mapped_column(
+        Enum("mean", "min", "max", "total", name="env_daily_stat"), nullable=False
+    )
+
+    # unit of the readings and of the daily value, e.g. "°C", "%", "mm"
+    unit: Mapped[str] = mapped_column(String(50), nullable=False)
+
+    description: Mapped[str] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (UniqueConstraint("name", "daily_stat", name="uq_env_variable"),)
+
+    # relationship to EnvData, whose rows are deleted with this variable
+    env_data = relationship(
+        "EnvData",
+        back_populates="env_variable",
+        cascade=OWNED_RELATIONSHIP_CASCADE,
+        passive_deletes=True,
+    )
+
+
+class EnvData(Base):
+    """Daily environmental data of a camera, one row per camera, variable statistic
+    and analysis day.
+
+    The 10-minute sensor readings of a variable on a day are aggregated into one
+    value per statistic of the variable in env_variable. A day runs from
+    ANALYSIS_TIME on its date to ANALYSIS_TIME on the next date (see day_bounds in
+    analysis_result.py), so start_time matches the one of the analysis_day row of
+    the same camera and day. A day without readings of a variable has no row for
+    it."""
+
+    __tablename__ = "env_data"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    camera_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("camera.id"), nullable=False, index=True
+    )
+
+    env_variable_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("env_variable.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    # start of the analysis day; the day ends at the start of the next one
+    start_time: Mapped[DateTime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+
+    # the daily statistic of the readings, in the unit of the variable
+    value: Mapped[float] = mapped_column(Float, nullable=False)
+
+    # number of readings aggregated into this value; a full day has about 144 (one
+    # every 10 minutes), fewer means part of the day is missing
+    reading_count: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "camera_id", "env_variable_id", "start_time", name="uq_env_data"
+        ),
+        CheckConstraint("reading_count > 0", name="ck_env_data_reading_count"),
+    )
+
+    # relationship to Camera
+    camera = relationship("Camera", back_populates="env_data", foreign_keys=[camera_id])
+
+    # relationship to EnvVariable
+    env_variable = relationship(
+        "EnvVariable", back_populates="env_data", foreign_keys=[env_variable_id]
+    )
+
+
+class Field(Base):
+    """A field in the study area, such as a crop field, where habitat events like
+    cultivation or harvesting happen.
+
+    A camera watches the field whose boundary covers its location, which is found
+    with a spatial query (ST_Covers), so moving a camera needs no update here."""
+
+    __tablename__ = "field"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+
+    # boundary of the field, in the same coordinate system as camera.location;
+    # geoalchemy2 creates a spatial (GiST) index for it
+    boundary: Mapped[Geometry] = mapped_column(
+        Geometry(geometry_type="POLYGON", srid=4326), nullable=False
+    )
+
+    description: Mapped[str] = mapped_column(Text, nullable=True)
+
+    # relationship to HabitatEvent, whose rows are deleted with this field
+    habitat_events = relationship(
+        "HabitatEvent",
+        back_populates="field",
+        cascade=OWNED_RELATIONSHIP_CASCADE,
+        passive_deletes=True,
+    )
+
+
+class HabitatEventType(Base):
+    """A type of habitat event, such as cultivation or harvesting."""
+
+    __tablename__ = "habitat_event_type"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+
+    description: Mapped[str] = mapped_column(Text, nullable=True)
+
+    # relationship to HabitatEvent, whose rows are deleted with this type
+    habitat_events = relationship(
+        "HabitatEvent",
+        back_populates="event_type",
+        cascade=OWNED_RELATIONSHIP_CASCADE,
+        passive_deletes=True,
+    )
+
+
+class HabitatEvent(Base):
+    """A habitat event on a field, such as a cultivation or harvesting period, from
+    start_time to end_time."""
+
+    __tablename__ = "habitat_event"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    field_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("field.id", ondelete="CASCADE"), nullable=False
+    )
+
+    event_type_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("habitat_event_type.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    start_time: Mapped[DateTime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+
+    end_time: Mapped[DateTime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "field_id", "event_type_id", "start_time", name="uq_habitat_event"
+        ),
+        CheckConstraint("end_time > start_time", name="ck_habitat_event_period"),
+        # events of a field overlapping a period: start_time < :end AND
+        # end_time > :start
+        Index("ix_habitat_event_period", "field_id", "start_time", "end_time"),
+    )
+
+    # relationship to Field
+    field = relationship(
+        "Field", back_populates="habitat_events", foreign_keys=[field_id]
+    )
+
+    # relationship to HabitatEventType
+    event_type = relationship(
+        "HabitatEventType",
+        back_populates="habitat_events",
+        foreign_keys=[event_type_id],
     )

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -28,6 +30,12 @@ def normalize_location(location: Any) -> str:
 def location_to_text(session, table, row_id):
     statement = select(func.ST_AsEWKT(table.location)).where(table.id == row_id)
     return session.execute(statement).scalar_one()
+
+
+def with_zone(moment: datetime, zone: ZoneInfo) -> datetime:
+    """A time without a timezone taken in zone; a time with one is kept."""
+
+    return moment.replace(tzinfo=zone) if moment.tzinfo is None else moment
 
 
 def commit(session: Session) -> None:

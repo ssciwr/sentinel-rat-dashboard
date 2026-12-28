@@ -47,8 +47,9 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python
 RUN --mount=from=ghcr.io/astral-sh/uv:0.12.23,source=/uv,target=/bin/uv \
     UV_NO_CACHE=1 uv venv --python 3.13 --managed-python /opt/py313 \
     && UV_NO_CACHE=1 uv pip install --python /opt/py313/bin/python --only-binary=:all: \
-    "psycopg[binary]==3.3.4" "sqlalchemy==2.0.51" "geoalchemy2==0.20.0" "tzdata==2025.2"
+    "psycopg[binary]==3.3.4" "sqlalchemy==2.0.51" "geoalchemy2==0.20.0" "tzdata==2025.2" "pandas==3.1.2"
 ENV RETICULATE_PYTHON=/opt/py313/bin/python
+RUN /opt/py313/bin/python -c "import dashboard.init_db"
 
 EXPOSE 3838
 
